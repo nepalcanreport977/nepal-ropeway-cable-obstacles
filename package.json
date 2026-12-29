@@ -1,0 +1,43 @@
+{
+  "name": "nepal-ropeway-cable-obstacles",
+  "version": "0.3.2",
+  "description": "Hardened data schema, OCR/Ed25519 credential gate, spatial deduplication, engineering audit, and cockpit EFB exporters for suspended material ropeways and aerial cable obstacles in Nepal.",
+  "license": "MIT",
+  "author": {
+    "name": "Nepal Can Report",
+    "email": "nepalcanreport@gmail.com",
+    "url": "https://www.nepalcanreport.com"
+  },
+  "homepage": "https://www.nepalcanreport.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nepalcanreport977/nepal-ropeway-cable-obstacles.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nepalcanreport977/nepal-ropeway-cable-obstacles/issues",
+    "email": "nepalcanreport@gmail.com"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "vitest run",
+    "validate:sample": "tsx src/cli.ts --input data/examples/sample-spans.json --validate-only",
+    "export:sample": "tsx src/cli.ts --input data/examples/sample-spans.json --out dist/sample-exports --include-synthetic",
+    "pack:foreflight": "tsx src/cli.ts --input data/examples/sample-spans.json --out dist/sample-exports --include-synthetic --pack-foreflight",
+    "audit:calcs": "tsx src/audit-cli.ts",
+    "generate:figures": "tsx src/generate-figures.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
