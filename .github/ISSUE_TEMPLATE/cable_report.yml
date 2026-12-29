@@ -1,0 +1,48 @@
+name: Cable Obstacle Report (Demo / Format Test)
+description: Submit a sample ropeway or cable span record to test intake validation
+labels: ["span-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is currently a reference software prototype.
+        Do not rely on GitHub issues for live flight safety notifications.
+  - type: input
+    id: district
+    attributes:
+      label: District / River Corridor
+      placeholder: e.g., Dolakha / Tamakoshi
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Obstacle Category
+      options:
+        - material_ropeway
+        - tuin
+        - transmission_span
+        - zipline
+        - other
+    validations:
+      required: true
+  - type: dropdown
+    id: capture_method
+    attributes:
+      label: Coordinate Capture Method
+      options:
+        - one_bank_gps_sat_tap
+        - dual_gps
+        - cad_survey
+        - flight_track
+    validations:
+      required: true
+  - type: textarea
+    id: anchors
+    attributes:
+      label: Anchor Coordinates (WGS84 decimal degrees)
+      placeholder: |
+        Anchor A: 27.9125, 86.2112 (elev_m: 2140)
+        Anchor B: 27.9154, 86.2168 (elev_m: 2310)
+    validations:
+      required: true

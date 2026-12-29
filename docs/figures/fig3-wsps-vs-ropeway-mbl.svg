@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 455" width="780" height="455" role="img" aria-labelledby="fig3-title fig3-desc">
+  <title id="fig3-title">Wire Strike Protection System (WSPS) Limit vs. Material Ropeway Cable Strength</title>
+  <desc id="fig3-desc">Bar chart showing that 16 mm, 20 mm, and 24 mm hydropower material ropeway steel cables carry 3.72x to 8.38x the 48 kN minimum breaking load limit of standard light-helicopter WSPS cutters.</desc>
+  <rect x="0.5" y="0.5" width="779" height="454" fill="#ffffff" stroke="#d1d5db" stroke-width="1" rx="3" />
+  <text x="24" y="30" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700" fill="#111827">Wire Strike Protection System (WSPS) Limit vs. Material Ropeway Strength</text>
+  <text x="24" y="49" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="11.2" fill="#4b5563">Minimum breaking load (MBL) of 6×19 IWRC steel haul ropes (1,960 N/mm²) compared against light-helicopter WSPS cutter limit</text>
+  <line x1="75" y1="368" x2="80" y2="368" stroke="#374151" stroke-width="1" />
+  <text x="71" y="371.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">0</text>
+  <line x1="80" y1="336" x2="744" y2="336" stroke="#e5e7eb" stroke-width="1" />
+  <line x1="75" y1="336" x2="80" y2="336" stroke="#374151" stroke-width="1" />
+  <text x="71" y="339.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">50</text>
+  <line x1="80" y1="304" x2="744" y2="304" stroke="#e5e7eb" stroke-width="1" />
+  <line x1="75" y1="304" x2="80" y2="304" stroke="#374151" stroke-width="1" />
+  <text x="71" y="307.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">100</text>
+  <line x1="80" y1="272" x2="744" y2="272" stroke="#e5e7eb" stroke-width="1" />
+  <line x1="75" y1="272" x2="80" y2="272" stroke="#374151" stroke-width="1" />
+  <text x="71" y="275.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">150</text>
+  <line x1="80" y1="240" x2="744" y2="240" stroke="#e5e7eb" stroke-width="1" />
+  <line x1="75" y1="240" x2="80" y2="240" stroke="#374151" stroke-width="1" />
+  <text x="71" y="243.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">200</text>
+  <line x1="80" y1="208" x2="744" y2="208" stroke="#e5e7eb" stroke-width="1" />
+  <line x1="75" y1="208" x2="80" y2="208" stroke="#374151" stroke-width="1" />
+  <text x="71" y="211.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">250</text>
+  <line x1="80" y1="176" x2="744" y2="176" stroke="#e5e7eb" stroke-width="1" />
+  <line x1="75" y1="176" x2="80" y2="176" stroke="#374151" stroke-width="1" />
+  <text x="71" y="179.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">300</text>
+  <line x1="80" y1="144" x2="744" y2="144" stroke="#e5e7eb" stroke-width="1" />
+  <line x1="75" y1="144" x2="80" y2="144" stroke="#374151" stroke-width="1" />
+  <text x="71" y="147.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">350</text>
+  <line x1="80" y1="112" x2="744" y2="112" stroke="#e5e7eb" stroke-width="1" />
+  <line x1="75" y1="112" x2="80" y2="112" stroke="#374151" stroke-width="1" />
+  <text x="71" y="115.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">400</text>
+  <line x1="80" y1="80" x2="744" y2="80" stroke="#e5e7eb" stroke-width="1" />
+  <line x1="75" y1="80" x2="80" y2="80" stroke="#374151" stroke-width="1" />
+  <text x="71" y="83.5" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" fill="#374151" text-anchor="end">450</text>
+  <line x1="80" y1="337.28" x2="744" y2="337.28" stroke="#009E73" stroke-width="1.8" stroke-dasharray="6,4" />
+  <rect x="124" y="337.28" width="78" height="30.72" fill="#009E73" rx="2" />
+  <text x="163" y="320.28" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">48.0 kN</text>
+  <text x="163" y="333.28" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563" text-anchor="middle">(1.00× WSPS)</text>
+  <text x="163" y="385" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">3/8&quot; (9.5 mm)</text>
+  <text x="163" y="399" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563" text-anchor="middle">WSPS ref guy wire</text>
+  <rect x="290" y="253.64" width="78" height="114.36" fill="#E69F00" rx="2" />
+  <text x="329" y="236.64" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">178.7 kN</text>
+  <text x="329" y="249.64" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563" text-anchor="middle">(3.72× WSPS)</text>
+  <text x="329" y="385" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">16 mm rope</text>
+  <text x="329" y="399" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563" text-anchor="middle">6×19 IWRC haul</text>
+  <rect x="456" y="189.31" width="78" height="178.69" fill="#D55E00" rx="2" />
+  <text x="495" y="172.31" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">279.2 kN</text>
+  <text x="495" y="185.31" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563" text-anchor="middle">(5.82× WSPS)</text>
+  <text x="495" y="385" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">20 mm rope</text>
+  <text x="495" y="399" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563" text-anchor="middle">6×19 IWRC haul</text>
+  <rect x="622" y="110.69" width="78" height="257.31" fill="#991B1B" rx="2" />
+  <text x="661" y="93.69" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">402.0 kN</text>
+  <text x="661" y="106.69" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563" text-anchor="middle">(8.38× WSPS)</text>
+  <text x="661" y="385" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">24 mm rope</text>
+  <text x="661" y="399" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563" text-anchor="middle">6×19 IWRC haul</text>
+  <rect x="96" y="102" width="286" height="40" rx="3" fill="#ffffff" stroke="#009E73" stroke-width="1.1" />
+  <text x="106" y="118" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="10.5" font-weight="700" fill="#046C4E">WSPS shear qualification limit ≈ 48 kN</text>
+  <text x="106" y="133" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563">3/8&quot; 7-strand guy wire (≥30 kt fuselage nose strike)</text>
+  <line x1="238" y1="142" x2="238" y2="333.28" stroke="#009E73" stroke-width="1.2" stroke-dasharray="3,2" />
+  <circle cx="238" cy="337.28" r="3.5" fill="#009E73" />
+  <polyline points="80,80 80,368 744,368" fill="none" stroke="#374151" stroke-width="1.3" />
+  <text x="22" y="224" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="11.8" font-weight="600" fill="#1f2937" text-anchor="middle" transform="rotate(-90 22 224)">Minimum breaking load, MBL (kN)</text>
+  <text x="24" y="441" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-size="9.8" fill="#4b5563">Source: src/physics.ts (EN 12385-4 6×19 IWRC scaling). Cutters also leave the 10.69 m H125 main rotor disc unprotected.</text>
+</svg>
