@@ -378,7 +378,7 @@ function attachObstacleLayers(m: LibreMap): void {
     m.addSource("draft-span", { type: "geojson", data: buildDraftGeoJson() });
   }
 
-  // Corridor fill polygons
+  // Corridor fill polygons (distinct colors: Red, Orange, Purple)
   if (!m.getLayer("obstacle-corridors-fill")) {
     m.addLayer({
       id: "obstacle-corridors-fill",
@@ -390,14 +390,14 @@ function attachObstacleLayers(m: LibreMap): void {
           "match",
           ["get", "status"],
           "active",
-          "#dc2626",
+          "#ef4444",
           "pending_removal",
-          "#d97706",
+          "#f97316",
           "provisional",
-          "#ca8a04",
+          "#a855f7",
           "#6b7280"
         ],
-        "fill-opacity": 0.24
+        "fill-opacity": 0.28
       }
     });
   }
@@ -414,14 +414,14 @@ function attachObstacleLayers(m: LibreMap): void {
           "match",
           ["get", "status"],
           "active",
-          "#b91c1c",
+          "#dc2626",
           "pending_removal",
-          "#b45309",
+          "#ea580c",
           "provisional",
-          "#a16207",
+          "#9333ea",
           "#4b5563"
         ],
-        "line-width": 1.6,
+        "line-width": 2,
         "line-dasharray": [3, 2]
       }
     });
@@ -439,14 +439,14 @@ function attachObstacleLayers(m: LibreMap): void {
           "match",
           ["get", "status"],
           "active",
-          "#991b1b",
+          "#ef4444",
           "pending_removal",
-          "#b45309",
+          "#fb923c",
           "provisional",
-          "#854d0e",
+          "#c084fc",
           "#1f2937"
         ],
-        "line-width": 3.2
+        "line-width": 3.5
       }
     });
   }
@@ -458,25 +458,25 @@ function attachObstacleLayers(m: LibreMap): void {
       type: "circle",
       source: "obstacle-points",
       paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 7, 12, 6, 15, 4.5],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 7.5, 12, 6, 15, 5],
         "circle-color": [
           "match",
           ["get", "status"],
           "active",
           "#dc2626",
           "pending_removal",
-          "#d97706",
+          "#f97316",
           "provisional",
-          "#eab308",
+          "#9333ea",
           "#6b7280"
         ],
         "circle-stroke-color": "#ffffff",
-        "circle-stroke-width": 2
+        "circle-stroke-width": 2.2
       }
     });
   }
 
-  // Draft intake preview
+  // Draft intake preview (distinct Cyan-Blue)
   if (!m.getLayer("draft-corridor-fill")) {
     m.addLayer({
       id: "draft-corridor-fill",
@@ -484,8 +484,8 @@ function attachObstacleLayers(m: LibreMap): void {
       source: "draft-span",
       filter: ["==", ["get", "kind"], "draft_corridor"],
       paint: {
-        "fill-color": "#0072B2",
-        "fill-opacity": 0.2
+        "fill-color": "#06b6d4",
+        "fill-opacity": 0.24
       }
     });
   }
@@ -496,8 +496,8 @@ function attachObstacleLayers(m: LibreMap): void {
       source: "draft-span",
       filter: ["==", ["get", "kind"], "draft_corridor"],
       paint: {
-        "line-color": "#005a8d",
-        "line-width": 1.8,
+        "line-color": "#0284c7",
+        "line-width": 2,
         "line-dasharray": [2, 2]
       }
     });
@@ -509,8 +509,8 @@ function attachObstacleLayers(m: LibreMap): void {
       source: "draft-span",
       filter: ["==", ["get", "kind"], "draft_wire"],
       paint: {
-        "line-color": "#005a8d",
-        "line-width": 3
+        "line-color": "#0284c7",
+        "line-width": 3.5
       }
     });
   }
@@ -536,7 +536,7 @@ function refreshDraftPreview(): void {
   if (map) {
     if (a) {
       if (!draftMarkerA) {
-        draftMarkerA = new Marker({ color: "#005a8d" }).setLngLat([a.lon, a.lat]).addTo(map);
+        draftMarkerA = new Marker({ color: "#0284c7" }).setLngLat([a.lon, a.lat]).addTo(map);
       } else {
         draftMarkerA.setLngLat([a.lon, a.lat]);
       }
@@ -547,7 +547,7 @@ function refreshDraftPreview(): void {
 
     if (b) {
       if (!draftMarkerB) {
-        draftMarkerB = new Marker({ color: "#d55e00" }).setLngLat([b.lon, b.lat]).addTo(map);
+        draftMarkerB = new Marker({ color: "#0f172a" }).setLngLat([b.lon, b.lat]).addTo(map);
       } else {
         draftMarkerB.setLngLat([b.lon, b.lat]);
       }

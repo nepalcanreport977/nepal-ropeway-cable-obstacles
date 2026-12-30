@@ -101,8 +101,8 @@ export function exportForeFlightKml(
       <Pair><key>normal</key><styleUrl>#wire_pending_normal</styleUrl></Pair>
     </StyleMap>
     <Style id="wire_provisional_normal">
-      <LineStyle><color>ff00d8ff</color><width>2</width></LineStyle>
-      <PolyStyle><color>2800d8ff</color></PolyStyle>
+      <LineStyle><color>ffea3393</color><width>2.5</width></LineStyle>
+      <PolyStyle><color>38ea3393</color></PolyStyle>
     </Style>
     <StyleMap id="wire_provisional">
       <Pair><key>normal</key><styleUrl>#wire_provisional_normal</styleUrl></Pair>

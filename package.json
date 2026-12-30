@@ -1,6 +1,6 @@
 {
   "name": "nepal-ropeway-cable-obstacles",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Hardened data schema, OCR/Ed25519 credential gate, spatial deduplication, engineering audit, cockpit EFB exporters, and Phase 2a MapLibre GL field-intake web app for suspended material ropeways and aerial cable obstacles in Nepal.",
   "license": "MIT",
   "author": {
