@@ -7,25 +7,39 @@ import {
   type MarkerCableSuiteEntry
 } from "../src/figures.js";
 import {
-  closingTimeSeconds,
+  getHelicopterById,
+  NEPAL_HELICOPTERS,
+  type HelicopterSilhouetteId
+} from "../src/helicopters.js";
+import {
+  analyzeHelicopterClimb,
+  analyzeTwoWireEncounter,
   compareRopeAgainstWsps,
-  isaAtmosphere,
   solarBeaconBudget
 } from "../src/physics.js";
 import { GorgePhysicsAnimator } from "./gorge-animator.js";
+import { renderHelicopterProfileSvg } from "./helicopter-art.js";
+import type { ActiveLayout } from "./layout-mode.js";
 import {
   describeFogVisibility,
   describeMarkerPlainRow,
   describeWindStrength,
+  resolveEffectiveCameraMode,
+  type CameraViewMode,
   type FlightMode,
   type WindDirection
 } from "./sandbox-helpers.js";
 
 export interface SandboxParams {
+  helicopterId: HelicopterSilhouetteId;
   spanM: number;
   altitudeM: number;
+  tempOffsetC: number;
   windSpeedMs: number;
   windDir: WindDirection;
+  alongTrackWindMs: number;
+  downdraftMs: number;
+  weightPercent: number;
   towerExtensionM: number;
   speedKnots: number;
   fogDistanceM: number;
@@ -36,14 +50,20 @@ export interface SandboxParams {
   winterPsh: number;
   autonomyDays: number;
   flightMode: FlightMode;
+  showMarkerCable: boolean;
   selectedCableIndex: number;
 }
 
 export const DOLAKHA_BASELINE: SandboxParams = {
+  helicopterId: "h125",
   spanM: 500,
   altitudeM: 2200,
+  tempOffsetC: 0,
   windSpeedMs: 25,
   windDir: "ltr",
+  alongTrackWindMs: 0,
+  downdraftMs: 1.5,
+  weightPercent: 90,
   towerExtensionM: 5,
   speedKnots: 100,
   fogDistanceM: 100,
@@ -54,6 +74,7 @@ export const DOLAKHA_BASELINE: SandboxParams = {
   winterPsh: 2.0,
   autonomyDays: 7,
   flightMode: "visual",
+  showMarkerCable: false,
   selectedCableIndex: 0
 };
 
@@ -61,47 +82,60 @@ export const SANDBOX_PRESETS: Record<string, SandboxParams> = {
   dolakha: { ...DOLAKHA_BASELINE },
   dolakha_efb: {
     ...DOLAKHA_BASELINE,
-    flightMode: "efb"
-  },
-  khumbu: {
-    spanM: 350,
-    altitudeM: 3500,
-    windSpeedMs: 30,
-    windDir: "rtl",
-    towerExtensionM: 5,
-    speedKnots: 85,
-    fogDistanceM: 80,
-    efbAlertDistanceM: 1000,
-    horizontalBufferM: 350,
-    verticalBufferM: 180,
-    ropeDiameterMm: 22,
-    winterPsh: 2.5,
-    autonomyDays: 7,
     flightMode: "efb",
-    selectedCableIndex: 3
+    showMarkerCable: true
   },
-  wide_valley: {
-    spanM: 800,
-    altitudeM: 1200,
-    windSpeedMs: 20,
+  double_strike: {
+    helicopterId: "h125",
+    spanM: 500,
+    altitudeM: 2200,
+    tempOffsetC: 0,
+    windSpeedMs: 10,
     windDir: "ltr",
-    towerExtensionM: 6,
-    speedKnots: 110,
-    fogDistanceM: 140,
-    efbAlertDistanceM: 900,
+    alongTrackWindMs: 0,
+    downdraftMs: 1.5,
+    weightPercent: 90,
+    towerExtensionM: 5,
+    speedKnots: 80,
+    fogDistanceM: 200,
+    efbAlertDistanceM: 800,
     horizontalBufferM: 300,
     verticalBufferM: 150,
-    ropeDiameterMm: 24,
-    winterPsh: 2.2,
-    autonomyDays: 5,
+    ropeDiameterMm: 20,
+    winterPsh: 2.0,
+    autonomyDays: 7,
     flightMode: "visual",
-    selectedCableIndex: 2
+    showMarkerCable: true,
+    selectedCableIndex: 1
+  },
+  hot_r66: {
+    helicopterId: "r66",
+    spanM: 450,
+    altitudeM: 2800,
+    tempOffsetC: 15,
+    windSpeedMs: 18,
+    windDir: "ltr",
+    alongTrackWindMs: 8,
+    downdraftMs: 2.5,
+    weightPercent: 95,
+    towerExtensionM: 5,
+    speedKnots: 95,
+    fogDistanceM: 120,
+    efbAlertDistanceM: 800,
+    horizontalBufferM: 300,
+    verticalBufferM: 150,
+    ropeDiameterMm: 18,
+    winterPsh: 2.0,
+    autonomyDays: 7,
+    flightMode: "visual",
+    showMarkerCable: false,
+    selectedCableIndex: 0
   }
 };
 
 type DownloadFn = (filename: string, data: string | Uint8Array, mime: string) => void;
 type TableMode = "easy" | "engineering";
-type MobileSliderGroup = "wind" | "heli" | "rope";
+type MobileSliderGroup = "heli" | "wind" | "rope";
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -124,11 +158,7 @@ function clearNode(node: HTMLElement): void {
   while (node.firstChild) node.removeChild(node.firstChild);
 }
 
-/**
- * Mounts a generated SVG string safely using DOMParser (image/svg+xml) and
- * document.importNode — no raw HTML string injection and strict SVG root check.
- */
-function mountSafeSvg(container: HTMLElement, svgString: string): void {
+function mountSafeSvg(container: HTMLElement, svgString: string, cssClass = "sandbox-svg"): void {
   clearNode(container);
   const doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
   const root = doc.documentElement;
@@ -137,14 +167,55 @@ function mountSafeSvg(container: HTMLElement, svgString: string): void {
     return;
   }
   const imported = document.importNode(root, true);
-  imported.setAttribute("class", "sandbox-svg");
+  imported.setAttribute("class", cssClass);
   container.appendChild(imported);
 }
 
 let currentParams: SandboxParams = { ...DOLAKHA_BASELINE };
 let tableMode: TableMode = "easy";
-let mobileSliderGroup: MobileSliderGroup = "wind";
-let stagePinned = true;
+let mobileSliderGroup: MobileSliderGroup = "heli";
+let stagePinned = false;
+let userToggledPin = false;
+let requestedCameraMode: CameraViewMode = "scenic";
+let currentActiveLayout: ActiveLayout = "laptop";
+
+function applyPinVisuals(): void {
+  const pinBtn = byId("btn-sb-pin");
+  byId("sb-stage-card").classList.toggle("stage-pinned", stagePinned);
+  pinBtn.classList.toggle("active", stagePinned);
+  pinBtn.textContent = stagePinned ? "Pinned ✓" : "Pin Top";
+  pinBtn.setAttribute("aria-pressed", String(stagePinned));
+}
+
+function getEffectiveCameraMode(): CameraViewMode {
+  return resolveEffectiveCameraMode(requestedCameraMode, currentActiveLayout);
+}
+
+function syncCameraButtons(): void {
+  const effective = getEffectiveCameraMode();
+  document.querySelectorAll<HTMLButtonElement>("[data-cam-mode]").forEach((btn) => {
+    const active = btn.dataset.camMode === effective;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  const canvasEl = document.getElementById("sb-gorge-canvas");
+  if (canvasEl) {
+    canvasEl.classList.toggle("gorge-canvas-quad", effective === "quad");
+  }
+}
+
+export function syncSandboxLayout(layout: ActiveLayout): void {
+  currentActiveLayout = layout;
+  if (!userToggledPin) {
+    stagePinned = layout === "phone";
+    applyPinVisuals();
+  }
+  syncCameraButtons();
+  if (animator) {
+    scheduleSandboxRender();
+    window.setTimeout(() => animator?.resizeCanvas(), 40);
+  }
+}
 let animator: GorgePhysicsAnimator | null = null;
 let renderRaf: number | null = null;
 let latestSvgs: Record<"fig1" | "fig2" | "fig3" | "fig4", string> = {
@@ -154,10 +225,36 @@ let latestSvgs: Record<"fig1" | "fig2" | "fig3" | "fig4", string> = {
   fig4: ""
 };
 
+function populateHelicopterSelect(): void {
+  const select = byId<HTMLSelectElement>("sb-heli-model");
+  clearNode(select);
+  for (const h of NEPAL_HELICOPTERS) {
+    const opt = document.createElement("option");
+    opt.value = h.id;
+    opt.textContent = `${h.name} (${h.seaLevelRocMs.toFixed(1)} m/s · ${h.serviceCeilingM.toLocaleString("en-US")} m)`;
+    select.appendChild(opt);
+  }
+}
+
+function renderHelicopterCard(heliId: HelicopterSilhouetteId): void {
+  const h = getHelicopterById(heliId);
+  mountSafeSvg(byId("sb-heli-art"), renderHelicopterProfileSvg(h), "heli-profile-svg");
+  byId("sb-heli-engine").textContent = h.engineSummary;
+  byId("sb-heli-ops").textContent = `Nepal use: ${h.nepalOperators}`;
+  byId("sb-heli-specs").textContent =
+    `Cruise ${h.cruiseSpeedKt} kt · HOGE ${h.hogeCeilingM.toLocaleString("en-US")} m · Ceiling ${h.serviceCeilingM.toLocaleString("en-US")} m · SL ROC ${h.seaLevelRocMs.toFixed(1)} m/s`;
+  byId("sb-heli-sources").textContent = `Sources: ${h.sources}`;
+}
+
 function writeSlidersFromParams(p: SandboxParams): void {
+  byId<HTMLSelectElement>("sb-heli-model").value = p.helicopterId;
   byId<HTMLInputElement>("sb-span").value = String(p.spanM);
   byId<HTMLInputElement>("sb-alt").value = String(p.altitudeM);
+  byId<HTMLInputElement>("sb-temp").value = String(p.tempOffsetC);
   byId<HTMLInputElement>("sb-wind").value = String(p.windSpeedMs);
+  byId<HTMLInputElement>("sb-along-wind").value = String(p.alongTrackWindMs);
+  byId<HTMLInputElement>("sb-downdraft").value = String(p.downdraftMs);
+  byId<HTMLInputElement>("sb-weight").value = String(p.weightPercent);
   byId<HTMLInputElement>("sb-mast").value = String(p.towerExtensionM);
   byId<HTMLInputElement>("sb-speed").value = String(p.speedKnots);
   byId<HTMLInputElement>("sb-fog").value = String(p.fogDistanceM);
@@ -168,24 +265,41 @@ function writeSlidersFromParams(p: SandboxParams): void {
   byId<HTMLInputElement>("sb-psh").value = String(p.winterPsh);
   byId<HTMLInputElement>("sb-days").value = String(p.autonomyDays);
   syncToggleButtons(p);
+  renderHelicopterCard(p.helicopterId);
 }
 
 function syncToggleButtons(p: SandboxParams): void {
-  byId("btn-wind-ltr").classList.toggle("active", p.windDir === "ltr");
-  byId("btn-wind-rtl").classList.toggle("active", p.windDir === "rtl");
-  byId("btn-flight-efb").classList.toggle("active", p.flightMode === "efb");
-  byId("btn-flight-visual").classList.toggle("active", p.flightMode === "visual");
+  const setPressed = (id: string, active: boolean) => {
+    const el = byId(id);
+    el.classList.toggle("active", active);
+    el.setAttribute("aria-pressed", String(active));
+  };
+  setPressed("btn-wind-ltr", p.windDir === "ltr");
+  setPressed("btn-wind-rtl", p.windDir === "rtl");
+  setPressed("btn-flight-efb", p.flightMode === "efb");
+  setPressed("btn-flight-visual", p.flightMode === "visual");
+  setPressed("btn-marker-on", p.showMarkerCable);
+  setPressed("btn-marker-off", !p.showMarkerCable);
+
   document.querySelectorAll<HTMLButtonElement>("[data-sb-cable]").forEach((btn) => {
-    btn.classList.toggle("active", Number(btn.dataset.sbCable) === p.selectedCableIndex);
+    const active = p.showMarkerCable && Number(btn.dataset.sbCable) === p.selectedCableIndex;
+    btn.classList.toggle("active", active);
+    btn.classList.toggle("cable-chip-muted", !p.showMarkerCable);
+    btn.setAttribute("aria-pressed", String(active));
   });
 }
 
 function readParamsFromSliders(): SandboxParams {
   return {
     ...currentParams,
+    helicopterId: byId<HTMLSelectElement>("sb-heli-model").value as HelicopterSilhouetteId,
     spanM: Number(byId<HTMLInputElement>("sb-span").value),
     altitudeM: Number(byId<HTMLInputElement>("sb-alt").value),
+    tempOffsetC: Number(byId<HTMLInputElement>("sb-temp").value),
     windSpeedMs: Number(byId<HTMLInputElement>("sb-wind").value),
+    alongTrackWindMs: Number(byId<HTMLInputElement>("sb-along-wind").value),
+    downdraftMs: Number(byId<HTMLInputElement>("sb-downdraft").value),
+    weightPercent: Number(byId<HTMLInputElement>("sb-weight").value),
     towerExtensionM: Number(byId<HTMLInputElement>("sb-mast").value),
     speedKnots: Number(byId<HTMLInputElement>("sb-speed").value),
     fogDistanceM: Number(byId<HTMLInputElement>("sb-fog").value),
@@ -201,11 +315,23 @@ function readParamsFromSliders(): SandboxParams {
 function updateSliderReadouts(p: SandboxParams): void {
   const windDesc = describeWindStrength(p.windSpeedMs);
   const fogDesc = describeFogVisibility(p.fogDistanceM);
+  const tempSign = p.tempOffsetC > 0 ? `+${p.tempOffsetC}` : String(p.tempOffsetC);
+  const alongLabel =
+    p.alongTrackWindMs > 0
+      ? `+${p.alongTrackWindMs} m/s tailwind`
+      : p.alongTrackWindMs < 0
+        ? `${p.alongTrackWindMs} m/s headwind`
+        : "0 m/s calm";
+
   byId("sb-span-val").textContent = `${p.spanM} m`;
   byId("sb-alt-val").textContent = `${p.altitudeM.toLocaleString("en-US")} m`;
+  byId("sb-temp-val").textContent = `ISA ${tempSign} °C`;
   byId("sb-wind-val").textContent = `${p.windSpeedMs} m/s (${windDesc.kmh} km/h)`;
+  byId("sb-along-wind-val").textContent = alongLabel;
+  byId("sb-downdraft-val").textContent = `${p.downdraftMs.toFixed(1)} m/s sink`;
+  byId("sb-weight-val").textContent = `${p.weightPercent}% MTOW`;
   byId("sb-mast-val").textContent = `${p.towerExtensionM} m`;
-  byId("sb-speed-val").textContent = `${p.speedKnots} kt`;
+  byId("sb-speed-val").textContent = `${p.speedKnots} kt IAS`;
   byId("sb-fog-val").textContent = `${p.fogDistanceM} m · ${fogDesc.label}`;
   byId("sb-efb-val").textContent = `${p.efbAlertDistanceM} m`;
   byId("sb-buf-h-val").textContent = `±${p.horizontalBufferM} m`;
@@ -219,47 +345,41 @@ function renderComparisonViews(entries: MarkerCableSuiteEntry[]): void {
   const maxDrag = Math.max(1, ...entries.map((e) => e.result.totalWindDragN));
   const maxMoment = Math.max(1, ...entries.map((e) => e.result.gustTowerMomentKNm));
 
-  // 1. Plain-English Easy-Read Table (Desktop & Tablet)
   const easyBody = byId<HTMLTableSectionElement>("sb-easy-tbody");
   clearNode(easyBody);
 
-  // 2. Full Engineering Table (Desktop & Tablet when toggled)
   const engBody = byId<HTMLTableSectionElement>("sb-marker-tbody");
   clearNode(engBody);
 
-  // 3. Stacked Mobile Comparison Cards (Phone view — zero horizontal scroll!)
   const cardWrap = byId<HTMLDivElement>("sb-marker-cards");
   clearNode(cardWrap);
 
   entries.forEach((entry, idx) => {
     const r = entry.result;
     const plain = describeMarkerPlainRow(entry, idx);
-    const isSelected = idx === currentParams.selectedCableIndex;
+    const isSelected = currentParams.showMarkerCable && idx === currentParams.selectedCableIndex;
     const onSelect = () => {
+      currentParams.showMarkerCable = true;
       currentParams.selectedCableIndex = idx;
       syncToggleButtons(currentParams);
       scheduleSandboxRender();
     };
 
-    // --- Easy-Read Table Row ---
     const trEasy = document.createElement("tr");
     trEasy.className = isSelected ? "audit-row-selected" : "audit-row-clickable";
-    trEasy.title = "Click to mount this cable on the live gorge animation";
+    trEasy.title = "Click to mount this marker cable on the live valley animation";
     trEasy.addEventListener("click", onSelect);
 
-    // Col 1: Cable Setup
     const tdName = makeEl("td", "col-label");
     tdName.appendChild(makeEl("div", "easy-name", plain.shortName));
     tdName.appendChild(makeEl("div", "easy-sub", plain.subtitle));
     trEasy.appendChild(tdName);
 
-    // Col 2: Total Weight
     const tdWeight = makeEl("td", "col-left");
     tdWeight.appendChild(makeEl("div", "easy-metric", `${r.totalMassKg.toFixed(0)} kg`));
     tdWeight.appendChild(makeEl("div", "easy-sub", plain.weightAnalogy));
     trEasy.appendChild(tdWeight);
 
-    // Col 3: Wind Push Force + visual bar
     const tdDrag = makeEl("td", "col-left");
     tdDrag.appendChild(makeEl("div", "easy-metric", `${Math.round(r.totalWindDragN).toLocaleString("en-US")} N`));
     const dragTrack = makeEl("div", "meter-track");
@@ -270,13 +390,11 @@ function renderComparisonViews(entries: MarkerCableSuiteEntry[]): void {
     tdDrag.appendChild(makeEl("div", "easy-sub", plain.dragLabel));
     trEasy.appendChild(tdDrag);
 
-    // Col 4: Sideways Wind Swing
     const tdSwing = makeEl("td", "col-left");
     tdSwing.appendChild(makeEl("div", "easy-metric", `${r.gustLateralSwingM.toFixed(1)} m (${r.blowoutAngleDeg.toFixed(0)}°)`));
     tdSwing.appendChild(makeEl("div", "easy-sub", `Vertical sag: ${r.stillSagParabolicM.toFixed(1)} m`));
     trEasy.appendChild(tdSwing);
 
-    // Col 5: Tower Strain Badge + bar
     const tdStrain = makeEl("td", "col-left");
     tdStrain.appendChild(makeEl("span", `strain-pill strain-${plain.strain.severity}`, plain.strain.label));
     const momTrack = makeEl("div", "meter-track");
@@ -287,15 +405,12 @@ function renderComparisonViews(entries: MarkerCableSuiteEntry[]): void {
     tdStrain.appendChild(makeEl("div", "easy-sub", `${r.gustTowerMomentKNm.toFixed(1)} kN·m peak`));
     trEasy.appendChild(tdStrain);
 
-    // Col 6: Plain-English Verdict
-    const tdVerdict = makeEl("td", "col-verdict", plain.verdict);
-    trEasy.appendChild(tdVerdict);
+    trEasy.appendChild(makeEl("td", "col-verdict", plain.verdict));
     easyBody.appendChild(trEasy);
 
-    // --- Full Engineering Table Row ---
     const trEng = document.createElement("tr");
     trEng.className = isSelected ? "audit-row-selected" : "audit-row-clickable";
-    trEng.title = "Click to mount this cable on the live gorge animation";
+    trEng.title = "Click to mount this marker cable on the live valley animation";
     trEng.addEventListener("click", onSelect);
     const engCells = [
       entry.label,
@@ -316,7 +431,6 @@ function renderComparisonViews(entries: MarkerCableSuiteEntry[]): void {
     });
     engBody.appendChild(trEng);
 
-    // --- Mobile Easy-Read Card ---
     const mCard = makeEl("button", `cable-card${isSelected ? " selected" : ""}`);
     mCard.type = "button";
     mCard.addEventListener("click", onSelect);
@@ -355,10 +469,45 @@ function renderSandboxNow(): void {
   const p = currentParams;
   updateSliderReadouts(p);
 
-  // 1. Live KPIs directly from src/physics.ts
-  const atm = isaAtmosphere(p.altitudeM);
-  const tFog = closingTimeSeconds(p.fogDistanceM, p.speedKnots);
-  const tEfb = closingTimeSeconds(p.efbAlertDistanceM, p.speedKnots);
+  const heli = getHelicopterById(p.helicopterId);
+  const detectionDist = p.flightMode === "efb" ? p.efbAlertDistanceM : p.fogDistanceM;
+
+  // 1. Evaluate Marker Cable Suite first so exact marker sag & blowout feed the 2-wire collision model!
+  const suite = evaluateMarkerCableSuite({
+    spanM: p.spanM,
+    altitudeM: p.altitudeM,
+    tempOffsetC: p.tempOffsetC,
+    windSpeedMs: p.windSpeedMs,
+    towerExtensionM: p.towerExtensionM
+  });
+  const activeIdx = Math.max(0, Math.min(suite.entries.length - 1, p.selectedCableIndex));
+  const activeEntry = suite.entries[activeIdx]!;
+  const plainActive = describeMarkerPlainRow(activeEntry, activeIdx);
+
+  // 2. Full 2-Wire Swept-Volume & Post-Strike Ballistic Fall Encounter Analysis
+  const encounter = analyzeTwoWireEncounter({
+    helicopter: heli,
+    altitudeM: p.altitudeM,
+    tempOffsetC: p.tempOffsetC,
+    indicatedAirspeedKt: p.speedKnots,
+    alongTrackWindMs: p.alongTrackWindMs,
+    downdraftMs: p.downdraftMs,
+    weightFraction: p.weightPercent / 100,
+    detectionDistanceM: detectionDist,
+    reactionTimeSec: 2.0,
+    spanM: p.spanM,
+    windSpeedMs: p.windSpeedMs,
+    windDirSign: p.windDir === "ltr" ? 1 : -1,
+    ropeDiameterMm: p.ropeDiameterMm,
+    towerExtensionM: p.towerExtensionM,
+    showMarkerCable: p.showMarkerCable,
+    markerVerticalSagM: activeEntry.result.gustVerticalSagM,
+    markerLateralSwingM: activeEntry.result.gustLateralSwingM,
+    markerAero: activeEntry.result.aeroelastics,
+    safeMarginM: 15
+  });
+  const climb = encounter.climb;
+
   const wsps = compareRopeAgainstWsps(p.ropeDiameterMm);
   const solar = solarBeaconBudget({
     avgPowerW: 1.5,
@@ -369,56 +518,90 @@ function renderSandboxNow(): void {
     winterPeakSunHours: p.winterPsh
   });
 
-  byId("kpi-isa-val").textContent = `${atm.densityKgM3.toFixed(4)} kg/m³`;
-  byId("kpi-isa-sub").textContent = `Thinner mountain air (${atm.temperatureC.toFixed(1)} °C, ${(atm.pressurePa / 1000).toFixed(1)} kPa)`;
+  // KPI 1: Air Density & Density Altitude
+  byId("kpi-isa-val").textContent = `${Math.round(climb.densityAltitudeM).toLocaleString("en-US")} m DA`;
+  byId("kpi-isa-sub").textContent =
+    `Air density ${climb.airDensityKgM3.toFixed(4)} kg/m³ (${Math.round(climb.densityRatioSigma * 100)}% sea level) · OAT ${climb.oatC.toFixed(1)} °C`;
 
-  byId("kpi-fog-val").textContent = `${tFog.toFixed(2)} s vs ${tEfb.toFixed(1)} s`;
+  // KPI 2: Net Climb Rate & Exact 2-Wire Outcome (including Double Collisions & Duck-Under!)
+  byId("kpi-fog-val").textContent = `${climb.netRocMs.toFixed(1)} m/s (${Math.round(climb.netRocFpm)} fpm)`;
   const fogVerdict = byId("kpi-fog-sub");
-  if (tFog <= 2.5) {
-    fogVerdict.textContent = `Fog (${p.fogDistanceM} m) is inside 1.5–2.5 s pilot reaction time — UNRECOVERABLE`;
+  fogVerdict.textContent = `${encounter.summaryHeadline} — ${encounter.summaryDetail}`;
+  if (encounter.willStrike || encounter.outcome === "sink_below_wire_hazard") {
     fogVerdict.className = "kpi-sub kpi-danger";
+  } else if (encounter.outcome === "duck_under_hazard" || encounter.outcome === "near_miss") {
+    fogVerdict.className = "kpi-sub kpi-warn";
   } else {
-    fogVerdict.textContent = `Fog gives ${tFog.toFixed(2)} s vs. EFB (${p.efbAlertDistanceM} m) = ${tEfb.toFixed(1)} s`;
     fogVerdict.className = "kpi-sub kpi-ok";
   }
 
+  // KPI 3: Steel Haul Rope vs WSPS Cutter
   byId("kpi-wsps-val").textContent = `${wsps.mblRatioVsWsps.toFixed(2)}× cutter limit`;
   byId("kpi-wsps-sub").textContent = `${p.ropeDiameterMm} mm steel rope ≈ ${wsps.estimatedMblKN.toFixed(0)} kN vs. 48 kN cutter`;
 
+  // KPI 4: Winter Solar RF Beacon
   byId("kpi-solar-val").textContent = `${solar.nominalBatteryWh.toFixed(0)} Wh / ${solar.requiredPvWatts.toFixed(0)} W`;
   byId("kpi-solar-sub").textContent = `Cliff RF beacon needs ${solar.nominalBatteryAh.toFixed(0)} Ah battery for ${p.autonomyDays} cloudy days`;
 
-  // 2. Marker Cable Suite + Easy-Read & Engineering Comparison Views
-  const suite = evaluateMarkerCableSuite({
-    spanM: p.spanM,
-    altitudeM: p.altitudeM,
-    windSpeedMs: p.windSpeedMs,
-    towerExtensionM: p.towerExtensionM
-  });
+  // Live Rotor Aerodynamics & Multi-Axis Cable Fluid Dynamics Strip
+  const aero = climb.aero;
+  byId("aero-power-val").textContent =
+    `${aero.availablePowerKw.toFixed(0)} kW avail vs ${aero.totalPowerRequiredKw.toFixed(0)} kW req`;
+  byId("aero-power-sub").textContent =
+    `Blade friction ${aero.bladeFrictionPowerKw.toFixed(0)} kW (Cd₀ ${aero.bladeCd0.toFixed(4)}, Re ${(aero.reynoldsBlade / 1e6).toFixed(2)}M) · Induced ${aero.inducedPowerKw.toFixed(0)} kW · Parasite ${aero.parasiteDragPowerKw.toFixed(0)} kW`;
+
+  const crabDir = p.windSpeedMs < 1 ? "Aligned" : p.windDir === "ltr" ? "Into L→R wind" : "Into R→L wind";
+  byId("aero-crab-val").textContent =
+    `Crab ${Math.abs(aero.crabAngleDeg).toFixed(1)}° (${crabDir})`;
+  byId("aero-crab-sub").textContent =
+    `${p.speedKnots} kt IAS → ${climb.trueAirspeedKt.toFixed(0)} kt TAS → ${climb.groundSpeedKt.toFixed(0)} kt GS · Gust turb ${Math.round(aero.turbulenceIntensity * 100)}%`;
+
+  const hAero = encounter.wires.haulAero;
+  byId("aero-haul-val").textContent =
+    `±${hAero.gustLateralAmpM.toFixed(2)} m H / ±${hAero.gustVerticalAmpM.toFixed(2)} m V`;
+  byId("aero-haul-sub").textContent =
+    `Re ${Math.round(hAero.reynoldsNumber).toLocaleString("en-US")} (Cd ${hAero.dragCdReynolds.toFixed(2)}) · f₁ ${hAero.naturalFreq1Hz.toFixed(2)} Hz · Vortex ${Math.round(hAero.strouhalVortexHz)} Hz`;
+
+  const mAero = encounter.wires.markerAero;
+  if (p.showMarkerCable && mAero) {
+    byId("aero-marker-val").textContent =
+      `±${mAero.gustLateralAmpM.toFixed(2)} m H / ±${mAero.gustVerticalAmpM.toFixed(2)} m V`;
+    byId("aero-marker-sub").textContent =
+      `Re ${Math.round(mAero.reynoldsNumber).toLocaleString("en-US")} · f₁ ${mAero.naturalFreq1Hz.toFixed(2)} Hz · Vortex ${Math.round(mAero.strouhalVortexHz)} Hz · Sc ${mAero.scrutonNumber.toFixed(0)}`;
+  } else {
+    byId("aero-marker-val").textContent = "Not mounted (unmarked site)";
+    byId("aero-marker-sub").textContent = "Toggle 'Upper Marker ON' to inspect marker-wire vortex & gust wobble";
+  }
+
   byId("sb-table-meta").textContent =
-    `${suite.spanM} m valley · ${suite.markerCount} markers · ${suite.windSpeedMs} m/s wind · ${suite.towerExtensionM} m mast · Click any setup to animate it above`;
+    `${suite.spanM} m valley · ${suite.markerCount} markers · ${suite.windSpeedMs} m/s wind · ${suite.towerExtensionM} m mast · Click any row to mount it on the live gorge`;
   renderComparisonViews(suite.entries);
 
-  // 3. Push live physics state into the 60fps Himalayan Gorge Animator
-  const activeIdx = Math.max(0, Math.min(suite.entries.length - 1, p.selectedCableIndex));
-  const activeEntry = suite.entries[activeIdx]!;
-  const plainActive = describeMarkerPlainRow(activeEntry, activeIdx);
-  byId("sb-stage-caption").textContent =
-    `Mounted on gorge: ${plainActive.shortName} · Side swing ${activeEntry.result.gustLateralSwingM.toFixed(1)} m (${activeEntry.result.blowoutAngleDeg.toFixed(0)}°) · Tower strain ${activeEntry.result.gustTowerMomentKNm.toFixed(1)} kN·m`;
+  // 3. Update 60fps Animated Gorge Stage
+  byId("sb-stage-caption").textContent = p.showMarkerCable
+    ? `${heli.shortName} · Mounted: ${plainActive.shortName} · Marker Δz=${encounter.wires.markerZ >= 0 ? "+" : ""}${encounter.wires.markerZ.toFixed(1)} m, Δy=${encounter.wires.markerY >= 0 ? "+" : ""}${encounter.wires.markerY.toFixed(1)} m`
+    : `${heli.shortName} · Unmarked ${p.ropeDiameterMm} mm steel haul / tuin rope only · DA ${Math.round(climb.densityAltitudeM).toLocaleString("en-US")} m · Net ROC ${climb.netRocMs.toFixed(1)} m/s`;
 
   animator?.setState({
+    helicopter: heli,
+    climb,
+    encounter,
+    cameraMode: getEffectiveCameraMode(),
     spanM: p.spanM,
     altitudeM: p.altitudeM,
+    tempOffsetC: p.tempOffsetC,
     windSpeedMs: p.windSpeedMs,
     windDir: p.windDir,
+    alongTrackWindMs: p.alongTrackWindMs,
+    downdraftMs: p.downdraftMs,
     towerExtensionM: p.towerExtensionM,
-    speedKnots: p.speedKnots,
     fogDistanceM: p.fogDistanceM,
     efbAlertDistanceM: p.efbAlertDistanceM,
     horizontalBufferM: p.horizontalBufferM,
     verticalBufferM: p.verticalBufferM,
     ropeDiameterMm: p.ropeDiameterMm,
     flightMode: p.flightMode,
+    showMarkerCable: p.showMarkerCable,
     cableLabel: plainActive.shortName,
     isSpinner: plainActive.isSpinner,
     markerCount: suite.markerCount,
@@ -430,16 +613,47 @@ function renderSandboxNow(): void {
     totalWindDragN: activeEntry.result.totalWindDragN
   });
 
-  // 4. Recompute all 4 audited SVG figures directly from src/figures.ts
+  // Compute paired fog & EFB climb gains for Figure 1 footnote
+  const fogOnlyClimb = analyzeHelicopterClimb({
+    helicopter: heli,
+    altitudeM: p.altitudeM,
+    tempOffsetC: p.tempOffsetC,
+    indicatedAirspeedKt: p.speedKnots,
+    alongTrackWindMs: p.alongTrackWindMs,
+    downdraftMs: p.downdraftMs,
+    weightFraction: p.weightPercent / 100,
+    detectionDistanceM: p.fogDistanceM,
+    reactionTimeSec: 2.0,
+    requiredClearanceM: 25
+  });
+  const efbOnlyClimb = analyzeHelicopterClimb({
+    helicopter: heli,
+    altitudeM: p.altitudeM,
+    tempOffsetC: p.tempOffsetC,
+    indicatedAirspeedKt: p.speedKnots,
+    alongTrackWindMs: p.alongTrackWindMs,
+    downdraftMs: p.downdraftMs,
+    weightFraction: p.weightPercent / 100,
+    detectionDistanceM: p.efbAlertDistanceM,
+    reactionTimeSec: 2.0,
+    requiredClearanceM: Math.min(70, Math.max(25, Math.round(p.verticalBufferM * 0.3)))
+  });
+
+  // 4. Recompute all 4 audited SVG figures directly from src/figures.ts (using actual groundspeed & marker toggle!)
   latestSvgs = {
     fig1: renderFogVsEfbSvg({
-      speedKnots: p.speedKnots,
+      speedKnots: Math.round(climb.groundSpeedKt),
       fogDistanceM: p.fogDistanceM,
-      efbAlertDistanceM: p.efbAlertDistanceM
+      efbAlertDistanceM: p.efbAlertDistanceM,
+      helicopterName: heli.shortName,
+      netRocMs: climb.netRocMs,
+      achievableClimbFogM: fogOnlyClimb.achievableClimbM,
+      achievableClimbEfbM: efbOnlyClimb.achievableClimbM
     }),
     fig2: renderMarkerCableMechanicsSvg({
       spanM: p.spanM,
       altitudeM: p.altitudeM,
+      tempOffsetC: p.tempOffsetC,
       windSpeedMs: p.windSpeedMs,
       towerExtensionM: p.towerExtensionM
     }),
@@ -450,7 +664,8 @@ function renderSandboxNow(): void {
       horizontalBufferM: p.horizontalBufferM,
       verticalBufferM: p.verticalBufferM,
       towerExtensionM: p.towerExtensionM,
-      ropeDiameterMm: p.ropeDiameterMm
+      ropeDiameterMm: p.ropeDiameterMm,
+      showMarkerCable: p.showMarkerCable
     })
   };
 
@@ -479,15 +694,17 @@ function setMobileSliderGroup(next: MobileSliderGroup): void {
   document.querySelectorAll<HTMLButtonElement>("[data-sb-group]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.sbGroup === next);
   });
-  byId("sb-group-wind").dataset.mobileVisible = String(next === "wind");
   byId("sb-group-heli").dataset.mobileVisible = String(next === "heli");
+  byId("sb-group-wind").dataset.mobileVisible = String(next === "wind");
   byId("sb-group-rope").dataset.mobileVisible = String(next === "rope");
 }
 
 function setTableMode(next: TableMode): void {
   tableMode = next;
   byId("btn-tbl-easy").classList.toggle("active", next === "easy");
+  byId("btn-tbl-easy").setAttribute("aria-pressed", String(next === "easy"));
   byId("btn-tbl-eng").classList.toggle("active", next === "engineering");
+  byId("btn-tbl-eng").setAttribute("aria-pressed", String(next === "engineering"));
   byId("sb-table-easy-wrap").classList.toggle("hidden", next !== "easy");
   byId("sb-table-eng-wrap").classList.toggle("hidden", next !== "engineering");
 }
@@ -504,27 +721,58 @@ export function resizeSandboxStage(): void {
 }
 
 export function initAuditSandbox(triggerDownload: DownloadFn): void {
+  populateHelicopterSelect();
+
   const canvas = byId<HTMLCanvasElement>("sb-gorge-canvas");
+  const initHeli = getHelicopterById(currentParams.helicopterId);
   const initialSuite = evaluateMarkerCableSuite({
     spanM: currentParams.spanM,
     altitudeM: currentParams.altitudeM,
+    tempOffsetC: currentParams.tempOffsetC,
     windSpeedMs: currentParams.windSpeedMs,
     towerExtensionM: currentParams.towerExtensionM
   });
   const initEntry = initialSuite.entries[0]!;
+  const initEncounter = analyzeTwoWireEncounter({
+    helicopter: initHeli,
+    altitudeM: currentParams.altitudeM,
+    tempOffsetC: currentParams.tempOffsetC,
+    indicatedAirspeedKt: currentParams.speedKnots,
+    alongTrackWindMs: currentParams.alongTrackWindMs,
+    downdraftMs: currentParams.downdraftMs,
+    weightFraction: currentParams.weightPercent / 100,
+    detectionDistanceM: currentParams.fogDistanceM,
+    spanM: currentParams.spanM,
+    windSpeedMs: currentParams.windSpeedMs,
+    windDirSign: currentParams.windDir === "ltr" ? 1 : -1,
+    ropeDiameterMm: currentParams.ropeDiameterMm,
+    towerExtensionM: currentParams.towerExtensionM,
+    showMarkerCable: currentParams.showMarkerCable,
+    markerVerticalSagM: initEntry.result.gustVerticalSagM,
+    markerLateralSwingM: initEntry.result.gustLateralSwingM,
+    markerAero: initEntry.result.aeroelastics
+  });
+
   animator = new GorgePhysicsAnimator(canvas, {
+    helicopter: initHeli,
+    climb: initEncounter.climb,
+    encounter: initEncounter,
+    cameraMode: getEffectiveCameraMode(),
     spanM: currentParams.spanM,
     altitudeM: currentParams.altitudeM,
+    tempOffsetC: currentParams.tempOffsetC,
     windSpeedMs: currentParams.windSpeedMs,
     windDir: currentParams.windDir,
+    alongTrackWindMs: currentParams.alongTrackWindMs,
+    downdraftMs: currentParams.downdraftMs,
     towerExtensionM: currentParams.towerExtensionM,
-    speedKnots: currentParams.speedKnots,
     fogDistanceM: currentParams.fogDistanceM,
     efbAlertDistanceM: currentParams.efbAlertDistanceM,
     horizontalBufferM: currentParams.horizontalBufferM,
     verticalBufferM: currentParams.verticalBufferM,
     ropeDiameterMm: currentParams.ropeDiameterMm,
     flightMode: currentParams.flightMode,
+    showMarkerCable: currentParams.showMarkerCable,
     cableLabel: initEntry.label,
     isSpinner: false,
     markerCount: initialSuite.markerCount,
@@ -538,14 +786,33 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
 
   writeSlidersFromParams(currentParams);
   setActivePresetButton("dolakha");
-  setMobileSliderGroup("wind");
+  setMobileSliderGroup("heli");
   setTableMode("easy");
+  syncCameraButtons();
   renderSandboxNow();
+
+  byId<HTMLSelectElement>("sb-heli-model").addEventListener("change", () => {
+    const nextId = byId<HTMLSelectElement>("sb-heli-model").value as HelicopterSilhouetteId;
+    currentParams.helicopterId = nextId;
+    const h = getHelicopterById(nextId);
+    // Clamp indicated airspeed slider cleanly if selected helicopter has lower cruise/Vne
+    if (currentParams.speedKnots > h.cruiseSpeedKt) {
+      currentParams.speedKnots = Math.max(60, Math.min(135, Math.round(h.cruiseSpeedKt / 5) * 5));
+      byId<HTMLInputElement>("sb-speed").value = String(currentParams.speedKnots);
+    }
+    renderHelicopterCard(nextId);
+    setActivePresetButton(null);
+    scheduleSandboxRender();
+  });
 
   const sliderIds = [
     "sb-span",
     "sb-alt",
+    "sb-temp",
     "sb-wind",
+    "sb-along-wind",
+    "sb-downdraft",
+    "sb-weight",
     "sb-mast",
     "sb-speed",
     "sb-fog",
@@ -586,10 +853,34 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
     scheduleSandboxRender();
   });
 
+  document.querySelectorAll<HTMLButtonElement>("[data-cam-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const m = btn.dataset.camMode;
+      if (m === "scenic" || m === "side" || m === "top" || m === "front" || m === "dual" || m === "quad") {
+        requestedCameraMode = m;
+        syncCameraButtons();
+        renderSandboxNow();
+        window.setTimeout(() => animator?.resizeCanvas(), 30);
+      }
+    });
+  });
+
+  byId("btn-marker-on").addEventListener("click", () => {
+    currentParams.showMarkerCable = true;
+    syncToggleButtons(currentParams);
+    scheduleSandboxRender();
+  });
+  byId("btn-marker-off").addEventListener("click", () => {
+    currentParams.showMarkerCable = false;
+    syncToggleButtons(currentParams);
+    scheduleSandboxRender();
+  });
+
   document.querySelectorAll<HTMLButtonElement>("[data-sb-cable]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.dataset.sbCable);
       if (Number.isInteger(idx) && idx >= 0 && idx <= 3) {
+        currentParams.showMarkerCable = true;
         currentParams.selectedCableIndex = idx;
         syncToggleButtons(currentParams);
         scheduleSandboxRender();
@@ -602,25 +893,27 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
     const nextPlay = !animator.isPlaying();
     animator.setPlaying(nextPlay);
     byId("btn-sb-play").textContent = nextPlay ? "Pause" : "Play";
+    byId("btn-sb-play").setAttribute("aria-pressed", String(!nextPlay));
   });
 
   byId("btn-sb-replay").addEventListener("click", () => {
     if (!animator) return;
     animator.replayPass();
     byId("btn-sb-play").textContent = "Pause";
+    byId("btn-sb-play").setAttribute("aria-pressed", "false");
   });
 
   byId("btn-sb-pin").addEventListener("click", () => {
+    userToggledPin = true;
     stagePinned = !stagePinned;
-    byId("sb-stage-card").classList.toggle("stage-pinned", stagePinned);
-    byId("btn-sb-pin").textContent = stagePinned ? "Unpin Stage" : "Pin Stage";
+    applyPinVisuals();
     window.setTimeout(() => animator?.resizeCanvas(), 40);
   });
 
   document.querySelectorAll<HTMLButtonElement>("[data-sb-group]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const grp = btn.dataset.sbGroup;
-      if (grp === "wind" || grp === "heli" || grp === "rope") {
+      if (grp === "heli" || grp === "wind" || grp === "rope") {
         setMobileSliderGroup(grp);
       }
     });

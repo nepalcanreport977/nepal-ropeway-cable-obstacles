@@ -54,13 +54,14 @@ export function describeWindStrength(windSpeedMs: number): WindDescription {
 }
 
 export function describeFogVisibility(fogDistanceM: number): FogDescription {
-  const clamped = Math.max(40, Math.min(250, Number.isFinite(fogDistanceM) ? fogDistanceM : 100));
-  // Smooth mapping: 40 m -> 0.88 dense fog, 100 m -> 0.68 thick fog, 250 m -> 0.14 light haze
-  const ratio = (clamped - 40) / (250 - 40);
-  const opacity = Number((0.88 - ratio * 0.74).toFixed(2));
+  const clamped = Math.max(40, Math.min(500, Number.isFinite(fogDistanceM) ? fogDistanceM : 100));
+  // Smooth non-linear drop: 40 m -> 0.88 dense fog, 100 m -> 0.68 thick fog, 250 m -> 0.22 mist, 500 m -> 0.03 clear
+  const ratio = (clamped - 40) / (500 - 40);
+  const opacity = Number((0.88 * Math.pow(1 - ratio, 1.75) + 0.03).toFixed(2));
   if (clamped <= 100) return { label: "Dense valley fog", opacity, level: "dense" };
-  if (clamped <= 170) return { label: "Patchy gorge mist", opacity, level: "moderate" };
-  return { label: "Light mountain haze", opacity, level: "light" };
+  if (clamped <= 200) return { label: "Patchy gorge mist", opacity, level: "moderate" };
+  if (clamped <= 340) return { label: "Light mountain haze", opacity, level: "light" };
+  return { label: "Clear mountain air", opacity, level: "light" };
 }
 
 export function describeTowerStrain(gustMomentKNm: number): StrainDescription {
@@ -141,34 +142,42 @@ export function computeHelicopterPassState(
     speedKnots: number;
     fogDistanceM: number;
     efbAlertDistanceM: number;
+    safeClearanceYNorm?: number;
+    wireStrikeYNorm?: number;
+    cautionPullupYNorm?: number;
   }
 ): HelicopterFrameState {
   const p = Math.max(0, Math.min(1, progress01));
   const tFogSec = closingTimeSeconds(opts.fogDistanceM, opts.speedKnots);
   const tEfbSec = closingTimeSeconds(opts.efbAlertDistanceM, opts.speedKnots);
 
+  const safeY = opts.safeClearanceYNorm ?? 0.20;
+  const strikeY = opts.wireStrikeYNorm ?? 0.62;
+  const cautionTopY = opts.cautionPullupYNorm ?? Math.max(safeY + 0.06, strikeY - 0.22);
+  const entryY = Math.min(strikeY - 0.06, Math.max(safeY + 0.16, 0.52));
+
   // Horizontal travel from left ridge entry (0.06) to right exit (0.94)
   const xNorm = 0.06 + p * 0.88;
 
   if (opts.mode === "efb") {
-    // Helicopter enters valley low-medium (y=0.45), triggers EFB alert early (~0.18),
-    // smoothly climbs above the +150 m clearance ceiling (y=0.17) before mid-span (0.50).
-    let yNorm = 0.44;
-    let pitchRad = 0.04; // slight nose-down cruise
+    // Helicopter enters valley at entryY, triggers EFB alert early (~0.12),
+    // smoothly climbs cleanly above the dynamic EFB ceiling (safeY) before mid-span.
+    let yNorm = entryY;
+    let pitchRad = 0.04;
     let alertState: HelicopterFrameState["alertState"] = "cruising";
     let hudHeadline = `EFB ACTIVE · ${opts.speedKnots} kt`;
     let hudDetail = `Scanning ${opts.efbAlertDistanceM} m ahead`;
 
-    if (p >= 0.14 && p < 0.44) {
-      const climbT = (p - 0.14) / 0.30;
+    if (p >= 0.12 && p < 0.40) {
+      const climbT = (p - 0.12) / 0.28;
       const eased = climbT * climbT * (3 - 2 * climbT);
-      yNorm = 0.44 - eased * 0.27;
-      pitchRad = -0.14 * Math.sin(climbT * Math.PI); // gentle nose-up climb
+      yNorm = entryY - eased * (entryY - safeY);
+      pitchRad = -0.14 * Math.sin(climbT * Math.PI);
       alertState = "efb_alert";
       hudHeadline = `EFB ALERT (${tEfbSec.toFixed(1)} s warning)`;
       hudDetail = `Climbing cleanly above EFB safety ceiling`;
-    } else if (p >= 0.44 && p < 0.78) {
-      yNorm = 0.17;
+    } else if (p >= 0.40 && p < 0.78) {
+      yNorm = safeY;
       pitchRad = 0.02;
       alertState = "safe_clearance";
       hudHeadline = "SAFE TRANSIT ABOVE CEILING";
@@ -176,7 +185,7 @@ export function computeHelicopterPassState(
     } else if (p >= 0.78) {
       const descT = (p - 0.78) / 0.22;
       const eased = descT * descT * (3 - 2 * descT);
-      yNorm = 0.17 + eased * 0.16;
+      yNorm = safeY + eased * Math.min(0.16, entryY - safeY);
       pitchRad = 0.06;
       alertState = "safe_clearance";
       hudHeadline = "SPAN CLEARED SAFELY";
@@ -195,31 +204,29 @@ export function computeHelicopterPassState(
     };
   }
 
-  // Visual / Fog Only mode: cruises down the gorge at cable elevation (y=0.49).
+  // Visual / Fog Only mode: cruises down the gorge at steel haul-rope elevation (strikeY).
   // Sees wire only inside fogDistanceM -> if tFog <= 2.5 s, inside reaction latency!
   const unrecoverable = tFogSec <= 2.5;
-  let yNorm = 0.49;
-  let pitchRad = 0.05;
+  let yNorm = strikeY;
+  let pitchRad = 0.04;
   let alertState: HelicopterFrameState["alertState"] = "cruising";
   let hudHeadline = `VISUAL ONLY (NO EFB) · ${opts.speedKnots} kt`;
   let hudDetail = `Fog visibility ${opts.fogDistanceM} m (${tFogSec.toFixed(2)} s to wire)`;
 
   if (unrecoverable) {
-    // Late discovery right before the cable (p ~ 0.42..0.60)
-    if (p >= 0.40 && p <= 0.64) {
+    if (p >= 0.38 && p <= 0.64) {
       alertState = "fog_danger";
-      const jolt = Math.sin(((p - 0.40) / 0.24) * Math.PI);
-      yNorm = 0.49 - jolt * 0.04;
+      const jolt = Math.sin(((p - 0.38) / 0.26) * Math.PI);
+      yNorm = strikeY - jolt * 0.03;
       pitchRad = -0.18 * jolt;
       hudHeadline = `TOO LATE: ${tFogSec.toFixed(2)} s IN ${opts.fogDistanceM} m FOG`;
       hudDetail = "Inside 1.5–2.5 s reaction window — wire strike zone";
     }
   } else {
-    // Higher visibility (>2.5 s): tight late visual pull-up
-    if (p >= 0.34 && p < 0.68) {
-      const pullT = (p - 0.34) / 0.34;
+    if (p >= 0.32 && p < 0.70) {
+      const pullT = (p - 0.32) / 0.38;
       const eased = Math.sin(pullT * Math.PI);
-      yNorm = 0.49 - eased * 0.21;
+      yNorm = strikeY - eased * (strikeY - cautionTopY);
       pitchRad = pullT < 0.5 ? -0.16 : 0.05;
       alertState = "fog_caution";
       hudHeadline = `TIGHT VISUAL CLIMB (${tFogSec.toFixed(2)} s)`;
@@ -237,4 +244,43 @@ export function computeHelicopterPassState(
     tFogSec,
     tEfbSec
   };
+}
+
+
+export type CameraViewMode = "scenic" | "side" | "top" | "front" | "dual" | "quad";
+
+/**
+ * Ensures multi-panel views never squeeze into tiny unreadable boxes on narrow devices:
+ * - Phone: single view only (quad/dual -> side)
+ * - Tablet: single view or 2-Up Side+Top (quad -> dual)
+ * - Laptop: all 6 modes including Quad 2x2
+ */
+export function resolveEffectiveCameraMode(
+  requested: CameraViewMode,
+  activeLayout: "phone" | "tablet-portrait" | "tablet-landscape" | "laptop"
+): CameraViewMode {
+  if (activeLayout === "phone") {
+    return requested === "quad" || requested === "dual" ? "side" : requested;
+  }
+  if (activeLayout === "tablet-portrait" || activeLayout === "tablet-landscape") {
+    return requested === "quad" ? "dual" : requested;
+  }
+  return requested;
+}
+
+export function cameraModeLabel(mode: CameraViewMode): string {
+  switch (mode) {
+    case "scenic":
+      return "Scenic Gorge";
+    case "side":
+      return "Side Profile (Y–Z)";
+    case "top":
+      return "Top Plan (X–Y)";
+    case "front":
+      return "Front / Cockpit (X–Z)";
+    case "dual":
+      return "2-Up (Side + Top)";
+    case "quad":
+      return "Quad 2×2 (All Views)";
+  }
 }

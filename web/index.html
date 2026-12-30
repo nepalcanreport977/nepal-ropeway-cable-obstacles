@@ -353,43 +353,6 @@
       </main>
 
       <section id="panel-audit-sandbox" class="sandbox-workspace hidden" aria-label="Interactive Engineering Audit Sandbox">
-        <!-- HERO LIVE ANIMATED HIMALAYAN GORGE STAGE (sticky on phone/tablet so sliders animate live!) -->
-        <section id="sb-stage-card" class="card stage-card stage-pinned" aria-label="Live animated valley cable and helicopter simulation">
-          <div class="stage-top-bar">
-            <div class="stage-title-group">
-              <h2 class="card-title">Live Valley Physics Simulation</h2>
-              <span id="sb-stage-caption" class="hint">Drag any slider to watch wind, fog, cables, and the helicopter respond live.</span>
-            </div>
-            <div class="stage-controls">
-              <div class="seg-group" role="group" aria-label="Helicopter flight mode">
-                <button type="button" id="btn-flight-visual" class="seg-btn active">Fog / Visual Only</button>
-                <button type="button" id="btn-flight-efb" class="seg-btn">EFB Alert Active</button>
-              </div>
-              <div class="seg-group" role="group" aria-label="Playback controls">
-                <button type="button" id="btn-sb-play" class="seg-btn">Pause</button>
-                <button type="button" id="btn-sb-replay" class="seg-btn">Replay</button>
-                <button type="button" id="btn-sb-pin" class="seg-btn pin-toggle-btn">Unpin Stage</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="stage-canvas-wrap">
-            <canvas
-              id="sb-gorge-canvas"
-              class="gorge-canvas"
-              aria-label="Animated Himalayan gorge showing crosswind streamlines, drifting valley fog, swaying marker cable, tower bending strain, and approaching Airbus H125 helicopter"
-            ></canvas>
-          </div>
-
-          <div class="stage-cable-bar" role="group" aria-label="Select mounted marker cable">
-            <span class="stage-bar-label">Mounted cable:</span>
-            <button type="button" class="cable-chip active" data-sb-cable="0">10mm Steel + Balls</button>
-            <button type="button" class="cable-chip" data-sb-cable="1">10mm Dyneema + Balls</button>
-            <button type="button" class="cable-chip" data-sb-cable="2">6mm Dyneema + Balls</button>
-            <button type="button" class="cable-chip" data-sb-cable="3">6mm Dyneema + Spinners</button>
-          </div>
-        </section>
-
         <!-- SLIDER CONTROL DECK -->
         <aside class="sandbox-controls" aria-label="Engineering parameter controls">
           <div class="card preset-card">
@@ -398,24 +361,64 @@
               <button type="button" id="btn-sb-reset" class="btn btn-ghost btn-compact">Reset Baseline</button>
             </div>
             <div class="preset-row">
-              <button type="button" class="btn btn-outline btn-preset active" data-sb-preset="dolakha">Dolakha Fog</button>
+              <button type="button" class="btn btn-outline btn-preset active" data-sb-preset="dolakha">Dolakha Unmarked</button>
               <button type="button" class="btn btn-outline btn-preset" data-sb-preset="dolakha_efb">Dolakha + EFB</button>
-              <button type="button" class="btn btn-outline btn-preset" data-sb-preset="khumbu">High-Alt Gorge</button>
-              <button type="button" class="btn btn-outline btn-preset" data-sb-preset="wide_valley">Wide River</button>
+              <button type="button" class="btn btn-outline btn-preset" data-sb-preset="double_strike">Double-Strike Climb</button>
+              <button type="button" class="btn btn-outline btn-preset" data-sb-preset="hot_r66">Hot Day R66</button>
             </div>
           </div>
 
-          <!-- Phone-only slider category tabs so sliders stay right below the pinned animation -->
+          <!-- Phone-only slider category tabs -->
           <div class="mobile-slider-tabs" role="tablist" aria-label="Slider groups">
-            <button type="button" class="ms-tab active" data-sb-group="wind">Wind &amp; Cable</button>
-            <button type="button" class="ms-tab" data-sb-group="heli">Heli &amp; Fog</button>
-            <button type="button" class="ms-tab" data-sb-group="rope">Rope &amp; Solar</button>
+            <button type="button" class="ms-tab active" data-sb-group="heli">Heli &amp; Weather</button>
+            <button type="button" class="ms-tab" data-sb-group="wind">Wind &amp; Gorge</button>
+            <button type="button" class="ms-tab" data-sb-group="rope">EFB &amp; Rope</button>
           </div>
 
-          <div id="sb-group-wind" class="card slider-group-card" data-mobile-visible="true">
-            <h2 class="card-title">1. Wind, Gorge &amp; Marker Cable</h2>
+          <!-- GROUP 1: 10 NEPAL HELICOPTERS + ATMOSPHERE / CLIMB PHYSICS -->
+          <div id="sb-group-heli" class="card slider-group-card" data-mobile-visible="true">
+            <h2 class="card-title">1. Nepal Helicopter &amp; Climb Physics</h2>
+            <label class="field">
+              <span>Select Helicopter Model (10 Operated in Nepal)</span>
+              <select id="sb-heli-model" aria-label="Select Nepal helicopter model"></select>
+            </label>
+            <div class="heli-preview-card">
+              <div id="sb-heli-art" class="heli-art-stage"></div>
+              <div class="heli-preview-details">
+                <div id="sb-heli-engine" class="heli-detail-strong"></div>
+                <div id="sb-heli-specs" class="heli-detail-line"></div>
+                <div id="sb-heli-ops" class="heli-detail-sub"></div>
+                <div id="sb-heli-sources" class="heli-detail-src"></div>
+              </div>
+            </div>
+
+            <label class="slider-field">
+              <div class="slider-head"><span>Gorge altitude (MSL)</span><strong id="sb-alt-val">2,200 m</strong></div>
+              <input id="sb-alt" type="range" min="200" max="4500" step="100" value="2200" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Air temperature vs. ISA</span><strong id="sb-temp-val">ISA 0 °C</strong></div>
+              <input id="sb-temp" type="range" min="-15" max="20" step="1" value="0" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Valley fog visibility</span><strong id="sb-fog-val">100 m</strong></div>
+              <input id="sb-fog" type="range" min="40" max="500" step="10" value="100" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Airspeed (IAS)</span><strong id="sb-speed-val">100 kt IAS</strong></div>
+              <input id="sb-speed" type="range" min="60" max="135" step="5" value="100" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Operating weight (% MTOW)</span><strong id="sb-weight-val">90% MTOW</strong></div>
+              <input id="sb-weight" type="range" min="70" max="100" step="5" value="90" />
+            </label>
+          </div>
+
+          <!-- GROUP 2: VALLEY WIND, DOWNDRAFT & CABLE SPAN -->
+          <div id="sb-group-wind" class="card slider-group-card" data-mobile-visible="false">
+            <h2 class="card-title">2. Valley Wind, Downdraft &amp; Span</h2>
             <div class="wind-dir-row">
-              <span class="wind-dir-label">Wind Direction</span>
+              <span class="wind-dir-label">Crosswind Direction</span>
               <div class="seg-group" role="group" aria-label="Crosswind direction">
                 <button type="button" id="btn-wind-ltr" class="seg-btn active">Left → Right</button>
                 <button type="button" id="btn-wind-rtl" class="seg-btn">Right → Left</button>
@@ -426,12 +429,16 @@
               <input id="sb-wind" type="range" min="0" max="35" step="1" value="25" />
             </label>
             <label class="slider-field">
-              <div class="slider-head"><span>Valley span length (L)</span><strong id="sb-span-val">500 m</strong></div>
-              <input id="sb-span" type="range" min="100" max="1000" step="25" value="500" />
+              <div class="slider-head"><span>Headwind / Tailwind along flight</span><strong id="sb-along-wind-val">0 m/s calm</strong></div>
+              <input id="sb-along-wind" type="range" min="-15" max="15" step="1" value="0" />
             </label>
             <label class="slider-field">
-              <div class="slider-head"><span>Gorge altitude (MSL)</span><strong id="sb-alt-val">2,200 m</strong></div>
-              <input id="sb-alt" type="range" min="200" max="4500" step="100" value="2200" />
+              <div class="slider-head"><span>Mountain downdraft (sink)</span><strong id="sb-downdraft-val">1.5 m/s sink</strong></div>
+              <input id="sb-downdraft" type="range" min="0" max="6" step="0.5" value="1.5" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Valley span length (L)</span><strong id="sb-span-val">500 m</strong></div>
+              <input id="sb-span" type="range" min="100" max="1000" step="25" value="500" />
             </label>
             <label class="slider-field">
               <div class="slider-head"><span>Tower mast extension (Δh)</span><strong id="sb-mast-val">5 m</strong></div>
@@ -439,16 +446,9 @@
             </label>
           </div>
 
-          <div id="sb-group-heli" class="card slider-group-card" data-mobile-visible="false">
-            <h2 class="card-title">2. Helicopter, Fog &amp; EFB</h2>
-            <label class="slider-field">
-              <div class="slider-head"><span>Valley fog visibility</span><strong id="sb-fog-val">100 m</strong></div>
-              <input id="sb-fog" type="range" min="40" max="250" step="10" value="100" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Helicopter groundspeed</span><strong id="sb-speed-val">100 kt</strong></div>
-              <input id="sb-speed" type="range" min="60" max="135" step="5" value="100" />
-            </label>
+          <!-- GROUP 3: EFB BUFFERS, STEEL ROPE & SOLAR BEACON -->
+          <div id="sb-group-rope" class="card slider-group-card" data-mobile-visible="false">
+            <h2 class="card-title">3. EFB Buffer, Haul Rope &amp; Solar</h2>
             <label class="slider-field">
               <div class="slider-head"><span>EFB cockpit alert radius</span><strong id="sb-efb-val">800 m</strong></div>
               <input id="sb-efb" type="range" min="400" max="1200" step="50" value="800" />
@@ -461,10 +461,6 @@
               <div class="slider-head"><span>EFB vertical buffer</span><strong id="sb-buf-v-val">+150 m</strong></div>
               <input id="sb-buf-v" type="range" min="50" max="300" step="10" value="150" />
             </label>
-          </div>
-
-          <div id="sb-group-rope" class="card slider-group-card" data-mobile-visible="false">
-            <h2 class="card-title">3. Haul Rope &amp; Winter RF Beacon</h2>
             <label class="slider-field">
               <div class="slider-head"><span>Steel haul rope diameter</span><strong id="sb-rope-val">20 mm</strong></div>
               <input id="sb-rope" type="range" min="10" max="28" step="2" value="20" />
@@ -480,17 +476,70 @@
           </div>
         </aside>
 
+        <div class="sandbox-main">
+        <!-- HERO LIVE ANIMATED HIMALAYAN GORGE STAGE -->
+        <section id="sb-stage-card" class="card stage-card" aria-label="Live animated valley cable and helicopter simulation">
+          <div class="stage-top-bar">
+            <div class="stage-title-group">
+              <h2 class="card-title">Live Valley Physics Simulation</h2>
+              <span id="sb-stage-caption" class="hint">Drag any slider to watch air density, wind, fog, cables, and helicopter climb respond live.</span>
+            </div>
+            <div class="stage-controls">
+              <div class="seg-group" role="group" aria-label="Helicopter flight mode">
+                <button type="button" id="btn-flight-visual" class="seg-btn active">Fog / Visual Only</button>
+                <button type="button" id="btn-flight-efb" class="seg-btn">EFB Alert Active</button>
+              </div>
+              <div class="seg-group" role="group" aria-label="Playback controls">
+                <button type="button" id="btn-sb-play" class="seg-btn">Pause</button>
+                <button type="button" id="btn-sb-replay" class="seg-btn">Replay</button>
+                <button type="button" id="btn-sb-pin" class="seg-btn pin-toggle-btn" aria-pressed="false" title="Lock live valley animation to top of screen while scrolling through sliders, tables, and charts">Pin Top</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-camera-bar" role="group" aria-label="Orthographic camera projection">
+            <span class="stage-bar-label">View:</span>
+            <div class="seg-group camera-seg-group">
+              <button type="button" class="seg-btn active" data-cam-mode="scenic" aria-pressed="true">Scenic</button>
+              <button type="button" class="seg-btn" data-cam-mode="side" aria-pressed="false">Side (Y–Z)</button>
+              <button type="button" class="seg-btn" data-cam-mode="top" aria-pressed="false">Top (X–Y)</button>
+              <button type="button" class="seg-btn" data-cam-mode="front" aria-pressed="false">Front (X–Z)</button>
+              <button type="button" class="seg-btn cam-tablet-up" data-cam-mode="dual" aria-pressed="false">2-Up</button>
+              <button type="button" class="seg-btn cam-laptop-only" data-cam-mode="quad" aria-pressed="false">Quad 2×2</button>
+            </div>
+          </div>
+
+          <div class="stage-canvas-wrap">
+            <canvas
+              id="sb-gorge-canvas"
+              class="gorge-canvas"
+              aria-label="Animated Himalayan gorge showing orthographic Side, Top, Front, and Scenic views of wind streamlines, drifting valley fog, swaying cables, and selected Nepal helicopter climb or strike physics"
+            ></canvas>
+          </div>
+
+          <div class="stage-cable-bar" role="group" aria-label="Mounted upper marker cable options">
+            <div class="seg-group marker-toggle-group" role="group" aria-label="Toggle upper marker cable">
+              <button type="button" id="btn-marker-off" class="seg-btn active">No Marker Wire (Unmarked)</button>
+              <button type="button" id="btn-marker-on" class="seg-btn">Upper Marker ON</button>
+            </div>
+            <button type="button" class="cable-chip" data-sb-cable="0">10mm Steel + Balls</button>
+            <button type="button" class="cable-chip" data-sb-cable="1">10mm Dyneema + Balls</button>
+            <button type="button" class="cable-chip" data-sb-cable="2">6mm Dyneema + Balls</button>
+            <button type="button" class="cable-chip" data-sb-cable="3">6mm Dyneema + Spinners</button>
+          </div>
+        </section>
+
         <!-- LIVE RESULTS, PLAIN-ENGLISH COMPARISON TABLE & 4 AUDITED CHARTS -->
         <div class="sandbox-results" aria-label="Live audited calculations and engineering figures">
           <div class="kpi-grid">
             <div class="kpi-card">
-              <div class="kpi-label">Mountain Air Density</div>
-              <div id="kpi-isa-val" class="kpi-value">0.9864 kg/m³</div>
+              <div class="kpi-label">Density Altitude &amp; Air</div>
+              <div id="kpi-isa-val" class="kpi-value">2,200 m DA</div>
               <div id="kpi-isa-sub" class="kpi-sub"></div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Warning Time (Fog vs. EFB)</div>
-              <div id="kpi-fog-val" class="kpi-value">1.94 s vs 15.6 s</div>
+              <div class="kpi-label">Net Climb Rate &amp; Outcome</div>
+              <div id="kpi-fog-val" class="kpi-value">4.3 m/s</div>
               <div id="kpi-fog-sub" class="kpi-sub"></div>
             </div>
             <div class="kpi-card">
@@ -502,6 +551,31 @@
               <div class="kpi-label">Winter Cliff RF Beacon</div>
               <div id="kpi-solar-val" class="kpi-value">529 Wh / 31 W</div>
               <div id="kpi-solar-sub" class="kpi-sub"></div>
+            </div>
+          </div>
+
+          <div class="card aero-strip-card" aria-label="Rotor aerodynamics and cable fluid dynamics telemetry">
+            <div class="aero-strip-grid">
+              <div class="aero-cell">
+                <div class="aero-label">Rotor Power &amp; Blade Friction</div>
+                <div id="aero-power-val" class="aero-value"></div>
+                <div id="aero-power-sub" class="aero-sub"></div>
+              </div>
+              <div class="aero-cell">
+                <div class="aero-label">Crosswind Crab &amp; Airspeed</div>
+                <div id="aero-crab-val" class="aero-value"></div>
+                <div id="aero-crab-sub" class="aero-sub"></div>
+              </div>
+              <div class="aero-cell">
+                <div class="aero-label">Main Steel Rope Wobble</div>
+                <div id="aero-haul-val" class="aero-value"></div>
+                <div id="aero-haul-sub" class="aero-sub"></div>
+              </div>
+              <div class="aero-cell">
+                <div class="aero-label">Upper Marker Rope Wobble</div>
+                <div id="aero-marker-val" class="aero-value"></div>
+                <div id="aero-marker-sub" class="aero-sub"></div>
+              </div>
             </div>
           </div>
 
@@ -517,7 +591,6 @@
               </div>
             </div>
 
-            <!-- Desktop & Tablet: Easy-Read Plain-English Table -->
             <div id="sb-table-easy-wrap" class="table-scroll desktop-table-only">
               <table class="audit-table easy-table">
                 <thead>
@@ -534,7 +607,6 @@
               </table>
             </div>
 
-            <!-- Desktop & Tablet: Full Engineering Numbers Table -->
             <div id="sb-table-eng-wrap" class="table-scroll desktop-table-only hidden">
               <table class="audit-table">
                 <thead>
@@ -554,7 +626,6 @@
               </table>
             </div>
 
-            <!-- Phone: Super-readable stacked comparison cards (zero horizontal scroll) -->
             <div id="sb-marker-cards" class="mobile-cards-only"></div>
           </div>
 
@@ -594,7 +665,7 @@
 
           <div class="card sandbox-footer">
             <p class="hint">
-              Equations and references match <code>docs/MITIGATION_ANALYSIS.md</code> (ISA 1976 atmosphere, elastic parabolic change-of-state cubic, EN 12385-4 6×19 IWRC wire-rope scaling, and ICAO Annex 14 30 m sphere spacing). Ice accretion and dynamic galloping are excluded (lower-bound loads).
+              Equations match <code>docs/MITIGATION_ANALYSIS.md</code> &amp; <code>src/physics.ts</code> (non-ISA density altitude, TAS wind triangle, helicopter excess-power climb lapse, elastic catenary cubic, and EN 12385-4 rope scaling). Aircraft specs from Airbus, Bell, Robinson, Leonardo &amp; Russian Helicopters datasheets.
             </p>
             <a
               class="btn btn-outline btn-compact"
@@ -605,6 +676,7 @@
               Read Full Engineering Paper on GitHub
             </a>
           </div>
+        </div>
         </div>
       </section>
     </div>

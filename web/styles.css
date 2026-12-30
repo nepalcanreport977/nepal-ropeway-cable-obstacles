@@ -29,7 +29,6 @@ html, body {
   padding: 0;
   min-height: 100%;
   max-width: 100%;
-  overflow-x: hidden;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -45,7 +44,7 @@ html, body {
   min-height: 100dvh;
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   background: var(--bg);
 }
 
@@ -672,50 +671,13 @@ body[data-active-layout="tablet-landscape"] .field select,
 body[data-active-layout="tablet-landscape"] .row-between select { min-height: 40px; font-size: 15px; }
 body[data-active-layout="tablet-landscape"] .checkbox-row input { width: 18px; height: 18px; }
 
-/* TABLET / iPAD PORTRAIT (640px – 899px) */
+/* TABLET / iPAD PORTRAIT (640px – 899px): Laptop-style side-by-side split with touch controls */
 body[data-active-layout="tablet-portrait"] .workspace {
-  grid-template-columns: minmax(0, 1fr);
-  height: auto;
-}
-body[data-active-layout="tablet-portrait"] .map-column {
-  height: 46dvh;
-  min-height: 340px;
-  max-height: 500px;
-}
-body[data-active-layout="tablet-portrait"] .sidebar {
-  border-left: none;
-  border-top: 1px solid var(--border);
-  overflow-y: visible;
-  padding-bottom: env(safe-area-inset-bottom);
-}
-body[data-active-layout="tablet-portrait"] #side-report {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding: 14px;
+  grid-template-columns: minmax(0, 1.12fr) minmax(320px, 360px);
+  height: calc(100dvh - 134px);
 }
 body[data-active-layout="tablet-portrait"] .role-card .grid-2 {
   grid-template-columns: minmax(0, 1fr);
-}
-body[data-active-layout="tablet-portrait"] .card-span-full { grid-column: 1 / -1; }
-body[data-active-layout="tablet-portrait"] .anchor-pair-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
-}
-body[data-active-layout="tablet-portrait"] #side-registry {
-  display: grid;
-  grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.25fr);
-  align-items: start;
-  gap: 12px;
-  padding: 14px;
-}
-body[data-active-layout="tablet-portrait"] #side-exports {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  align-items: start;
-  gap: 12px;
-  padding: 14px;
 }
 body[data-active-layout="tablet-portrait"] .btn,
 body[data-active-layout="tablet-portrait"] .tool-btn,
@@ -898,16 +860,13 @@ body[data-active-layout="phone"] .btn-submit { min-height: 48px; font-size: 14.5
 .seg-btn:hover { background: #e5e7eb; color: var(--ink); }
 .seg-btn.active { background: var(--blue); color: #ffffff; }
 
-.pin-toggle-btn { display: none; }
+.pin-toggle-btn { display: inline-flex; }
 
-/* Laptop default: Left sticky controls + Right Hero Stage & Results */
+/* Laptop default: Left sticky controls + Right flex column (Hero Stage + Results) */
 .sandbox-workspace {
   flex: 1;
   display: grid;
   grid-template-columns: minmax(310px, 345px) minmax(0, 1fr);
-  grid-template-areas:
-    "controls stage"
-    "controls results";
   gap: 14px;
   padding: 14px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
   width: 100%;
@@ -916,10 +875,24 @@ body[data-active-layout="phone"] .btn-submit { min-height: 48px; font-size: 14.5
   align-items: start;
 }
 
+.sandbox-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
 .stage-card {
-  grid-area: stage;
   gap: 8px;
   padding: 11px 12px;
+}
+
+.stage-card.stage-pinned {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.20);
 }
 
 .stage-top-bar {
@@ -989,12 +962,14 @@ body[data-active-layout="phone"] .btn-submit { min-height: 48px; font-size: 14.5
 .cable-chip.active { background: var(--ink); color: #ffffff; border-color: var(--ink); }
 
 .sandbox-controls {
-  grid-area: controls;
   display: flex;
   flex-direction: column;
   gap: 10px;
   position: sticky;
   top: 10px;
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  padding-right: 2px;
   min-width: 0;
 }
 
@@ -1052,7 +1027,6 @@ body[data-active-layout="phone"] .btn-submit { min-height: 48px; font-size: 14.5
 }
 
 .sandbox-results {
-  grid-area: results;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1094,6 +1068,7 @@ body[data-active-layout="phone"] .btn-submit { min-height: 48px; font-size: 14.5
 .kpi-sub { font-size: 11px; color: var(--muted); line-height: 1.3; }
 .kpi-danger { color: var(--red); font-weight: 600; }
 .kpi-ok { color: var(--green); font-weight: 600; }
+.kpi-warn { color: var(--amber); font-weight: 600; }
 
 /* Easy-Read & Engineering Comparison Table */
 .table-card-head { flex-wrap: wrap; gap: 8px; }
@@ -1246,64 +1221,68 @@ body[data-active-layout="tablet-landscape"] .gorge-canvas { height: 280px; }
 body[data-active-layout="tablet-landscape"] .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 body[data-active-layout="tablet-landscape"] .figure-grid { grid-template-columns: minmax(0, 1fr); }
 
-/* Tablet Portrait (640px – 899px): Sticky Live Stage on top + 2-col sliders below */
+/* Tablet Portrait (640px – 899px): Laptop-style side-by-side split (left sticky sliders + right live stage & results) */
 body[data-active-layout="tablet-portrait"] .sandbox-workspace {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "stage"
-    "controls"
-    "results";
-}
-body[data-active-layout="tablet-portrait"] .stage-card.stage-pinned {
-  position: sticky;
-  top: 0;
-  z-index: 15;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
-}
-body[data-active-layout="tablet-portrait"] .pin-toggle-btn { display: inline-flex; }
-body[data-active-layout="tablet-portrait"] .gorge-canvas { height: 245px; }
-body[data-active-layout="tablet-portrait"] .sandbox-controls {
-  position: static;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(260px, 290px) minmax(0, 1fr);
   gap: 12px;
+  padding: 12px;
 }
-body[data-active-layout="tablet-portrait"] .preset-card { grid-column: 1 / -1; }
-body[data-active-layout="tablet-portrait"] .preset-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body[data-active-layout="tablet-portrait"] .gorge-canvas { height: 255px; }
 body[data-active-layout="tablet-portrait"] .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 body[data-active-layout="tablet-portrait"] .figure-grid { grid-template-columns: minmax(0, 1fr); }
 
-/* Phone (<= 639px): Compact sticky Live Stage + tabbed sliders + Easy-Read cards */
+/* Phone (<= 639px): Flex column so sticky Live Stage travels across the ENTIRE Tab 2 height */
 body[data-active-layout="phone"] .sandbox-workspace {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "stage"
-    "controls"
-    "results";
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   padding: 8px 10px max(20px, env(safe-area-inset-bottom));
   gap: 10px;
 }
+body[data-active-layout="phone"] .sandbox-main {
+  display: contents;
+}
 body[data-active-layout="phone"] .stage-card {
-  padding: 8px 9px;
-  gap: 6px;
+  order: 1;
+  padding: 7px 8px;
+  gap: 5px;
+}
+body[data-active-layout="phone"] .sandbox-controls {
+  order: 2;
+}
+body[data-active-layout="phone"] .sandbox-results {
+  order: 3;
 }
 body[data-active-layout="phone"] .stage-card.stage-pinned {
   position: sticky;
   top: 0;
-  z-index: 15;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+  z-index: 20;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.20);
 }
+body[data-active-layout="phone"] .stage-title-group .hint { display: none; }
+body[data-active-layout="phone"] .stage-title-group .card-title { font-size: 12.5px; }
+body[data-active-layout="phone"] .stage-top-bar { gap: 5px; }
+body[data-active-layout="phone"] .stage-controls { width: 100%; justify-content: space-between; gap: 4px; }
 body[data-active-layout="phone"] .pin-toggle-btn { display: inline-flex; }
-body[data-active-layout="phone"] .gorge-canvas { height: 190px; }
+body[data-active-layout="phone"] .gorge-canvas { height: 156px; }
 body[data-active-layout="phone"] .stage-bar-label { display: none; }
 body[data-active-layout="phone"] .stage-cable-bar {
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
+  gap: 4px;
 }
 body[data-active-layout="phone"] .stage-cable-bar::-webkit-scrollbar { display: none; }
-body[data-active-layout="phone"] .seg-btn { min-height: 32px; padding: 4px 8px; font-size: 11px; }
-body[data-active-layout="phone"] .sandbox-controls { position: static; gap: 8px; }
+body[data-active-layout="phone"] .cable-chip { padding: 3px 8px; font-size: 11px; }
+body[data-active-layout="phone"] .seg-btn { min-height: 30px; padding: 3px 7px; font-size: 10.5px; }
+body[data-active-layout="phone"] .sandbox-controls {
+  position: static;
+  max-height: none;
+  overflow-y: visible;
+  padding-right: 0;
+  gap: 8px;
+}
 body[data-active-layout="phone"] .preset-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 body[data-active-layout="phone"] .mobile-slider-tabs {
   display: grid;
@@ -1344,3 +1323,122 @@ body[data-active-layout="phone"] .anchor-header { flex-direction: column; align-
 body[data-active-layout="phone"] .anchor-btn-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; }
 body[data-active-layout="phone"] .slider-field input[type="range"] { min-height: 36px; }
 body[data-active-layout="phone"] .btn-compact { min-height: 36px; }
+
+
+/* 10-Model Nepal Helicopter Preview Card */
+.heli-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 8px;
+}
+.heli-art-stage {
+  width: 100%;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.heli-profile-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.heli-preview-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.heli-detail-strong { font-size: 11.5px; font-weight: 700; color: var(--ink); }
+.heli-detail-line { font-size: 11px; font-weight: 600; color: var(--blue); }
+.heli-detail-sub { font-size: 10.5px; color: #374151; line-height: 1.3; }
+.heli-detail-src { font-size: 9.8px; color: var(--muted); }
+.cable-chip-muted { opacity: 0.58; border-style: dashed; }
+.cable-chip-muted:hover { opacity: 1; border-style: solid; }
+.easy-table th:nth-child(1), .easy-table td:nth-child(1) { min-width: 175px; }
+.easy-table th:nth-child(6), .easy-table td:nth-child(6) { min-width: 200px; }
+.marker-toggle-group { margin-right: 4px; }
+
+
+/* Orthographic Camera Projection Bar */
+.stage-camera-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.camera-seg-group {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.camera-seg-group::-webkit-scrollbar { display: none; }
+.gorge-canvas.gorge-canvas-quad {
+  height: 430px;
+}
+
+body[data-active-layout="tablet-portrait"] .cam-laptop-only,
+body[data-active-layout="tablet-landscape"] .cam-laptop-only {
+  display: none;
+}
+
+body[data-active-layout="phone"] .cam-tablet-up,
+body[data-active-layout="phone"] .cam-laptop-only {
+  display: none;
+}
+body[data-active-layout="phone"] .stage-camera-bar {
+  width: 100%;
+}
+body[data-active-layout="phone"] .camera-seg-group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+}
+
+
+/* Rotor Aerodynamics & Cable Fluid Dynamics Strip */
+.aero-strip-card {
+  padding: 9px 11px;
+  background: #f8fafc;
+}
+.aero-strip-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+.aero-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 8px;
+  border-left: 2.5px solid #cbd5e1;
+  min-width: 0;
+}
+.aero-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+.aero-value {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.aero-sub {
+  font-size: 10.5px;
+  color: #475569;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+body[data-active-layout="tablet-landscape"] .aero-strip-grid,
+body[data-active-layout="tablet-portrait"] .aero-strip-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body[data-active-layout="phone"] .aero-strip-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}

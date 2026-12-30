@@ -29,7 +29,8 @@ src/
   dedup.ts                 Direction-agnostic spatial deduplication with GPS jitter thresholds
   credentials.ts           Digital ID OCR pre-screening (English + Nepali, anti-handwriting)
   attestation.ts           Node Ed25519 actor attestation signing and SHA-256 history hash chain
-  physics.ts               Audited catenary, wind blowout, fog reaction, solar, and WSPS models
+  helicopters.ts           Verified catalog of 10 popular helicopter models operated in Nepal
+  physics.ts               Audited catenary, Reynolds/Strouhal aeroelastics, blade-friction rotor power & 2-wire collision models
   figures.ts               Zero-dependency SVG plot/schematic generators backed by src/physics.ts
   generate-figures.ts      CLI runner exporting docs/figures/*.svg
   validator.ts             Nepal bounds, span sanity, spatial duplicate, and history checks
@@ -51,7 +52,8 @@ web/                     Phase 2a static MapLibre GL v6 app (field intake, stamp
   draft-state.ts         Dual-bank capture_method resolver & localStorage draft persistence
   sandbox.ts             Phase 2b Engineering Audit Sandbox controller (live physics + SVGs)
   sandbox-helpers.ts     Plain-English comparison descriptors, wind/fog & flight-pass models
-  gorge-animator.ts      60fps HTML5 Canvas Himalayan gorge animation (wind, fog, cables, H125)
+  helicopter-art.ts      Distinct Canvas & SVG illustrations for all 10 Nepal helicopter models
+  gorge-animator.ts      60fps HTML5 Canvas unified 3D multi-view animation (Scenic, Side Y-Z, Top X-Y, Front X-Z, 2-Up, Quad 2x2)
 data/examples/
   sample-spans.json        Synthetic test records (excluded from exports by default)
 tests/                     Vitest suite (physics, validation, lifecycle, exports, security, dedup)

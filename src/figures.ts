@@ -29,11 +29,16 @@ export interface FogVsEfbFigureOptions {
   speedKnots?: number;
   fogDistanceM?: number;
   efbAlertDistanceM?: number;
+  helicopterName?: string;
+  netRocMs?: number;
+  achievableClimbFogM?: number;
+  achievableClimbEfbM?: number;
 }
 
 export interface MarkerCableFigureOptions {
   spanM?: number;
   altitudeM?: number;
+  tempOffsetC?: number;
   windSpeedMs?: number;
   towerExtensionM?: number;
   markerSpacingM?: number;
@@ -48,6 +53,7 @@ export interface GorgeCrossSectionOptions {
   verticalBufferM?: number;
   towerExtensionM?: number;
   ropeDiameterMm?: number;
+  showMarkerCable?: boolean;
 }
 
 export interface MarkerCableSuiteEntry {
@@ -169,7 +175,8 @@ export function renderFogVsEfbSvg(opts: FogVsEfbFigureOptions = {}): string {
   const plotW = x1 - x0;
   const plotH = y1 - y0;
 
-  const dMax = Math.max(1000, Math.ceil(efbD / 100) * 100);
+  // Keep default 800 m at dMax=1000 m; expand smoothly above 850 m so the EFB band stays inside plot bounds
+  const dMax = efbD <= 850 ? 1000 : Math.ceil((efbD + 150) / 100) * 100;
   const maxSlowT = closingTimeSeconds(dMax, 60);
   const tMax = niceAxisMax(maxSlowT, 35, 5);
   const tStep = tMax <= 40 ? 5 : 10;
@@ -205,8 +212,9 @@ export function renderFogVsEfbSvg(opts: FogVsEfbFigureOptions = {}): string {
   parts.push(svgText(sx(100), y0 + 30, "(50-150 m)", "footnote", { anchor: "middle" }));
 
   const efbBandEnd = Math.min(dMax, Math.max(efbD + 150, 1000));
+  const efbRectW = Math.max(0, Math.min(x1, sx(efbBandEnd)) - sx(efbD));
   parts.push(
-    `  <rect x="${fmt(sx(efbD))}" y="${y0}" width="${fmt(Math.max(20, sx(efbBandEnd) - sx(efbD)))}" height="${plotH}" fill="#ecfdf5" />`
+    `  <rect x="${fmt(sx(efbD))}" y="${y0}" width="${fmt(efbRectW)}" height="${plotH}" fill="#ecfdf5" />`
   );
   parts.push(
     `  <line x1="${fmt(sx(efbD))}" y1="${y0}" x2="${fmt(sx(efbD))}" y2="${y1}" stroke="${PALETTE.green}" stroke-dasharray="4,3" stroke-width="1" />`
@@ -337,13 +345,17 @@ export function renderFogVsEfbSvg(opts: FogVsEfbFigureOptions = {}): string {
     )
   );
 
-  // Callout 2: EFB alert closing time
-  const box2X = Math.min(x1 - 234, Math.max(x0 + 180, sx(efbD) - 125));
-  const box2Y = y1 - 80;
+  // Callout 2: EFB alert closing time (auto-flips above dot if dot is close to bottom axis)
   const box2W = 230;
   const box2H = 38;
+  const box2X = Math.min(x1 - box2W - 4, Math.max(x0 + 180, sx(efbD) - 125));
+  const efbDotY = sy(tEfb);
+  const placeBox2Above = efbDotY > y1 - 102;
+  const box2Y = placeBox2Above ? Math.max(y0 + 70, efbDotY - box2H - 26) : y1 - 80;
+  const leaderEndY = placeBox2Above ? box2Y + box2H : box2Y;
+  const leaderStartY = placeBox2Above ? efbDotY - 5 : efbDotY + 5;
   parts.push(
-    `  <line x1="${fmt(sx(efbD))}" y1="${fmt(sy(tEfb) + 5)}" x2="${fmt(box2X + 120)}" y2="${fmt(box2Y)}" stroke="${PALETTE.blue}" stroke-width="1.2" stroke-dasharray="3,2" />`
+    `  <line x1="${fmt(sx(efbD))}" y1="${fmt(leaderStartY)}" x2="${fmt(box2X + 120)}" y2="${fmt(leaderEndY)}" stroke="${PALETTE.blue}" stroke-width="1.2" stroke-dasharray="3,2" />`
   );
   parts.push(
     `  <circle cx="${fmt(sx(efbD))}" cy="${fmt(sy(tEfb))}" r="4.5" fill="${PALETTE.blue}" stroke="#ffffff" stroke-width="1.5" />`
@@ -376,14 +388,11 @@ export function renderFogVsEfbSvg(opts: FogVsEfbFigureOptions = {}): string {
       transform: `rotate(-90 22 ${fmt((y0 + y1) / 2)})`
     })
   );
-  parts.push(
-    svgText(
-      24,
-      H - 14,
-      `Source: src/physics.ts (closingTimeSeconds). Selected ${speedKt} kt: ${tFog.toFixed(2)} s in ${fogD} m fog vs. ${tEfb.toFixed(2)} s at ${efbD} m EFB alert.`,
-      "footnote"
-    )
-  );
+  const footNote =
+    opts.helicopterName && typeof opts.netRocMs === "number"
+      ? `Source: src/physics.ts (${opts.helicopterName}, net ROC ${opts.netRocMs.toFixed(1)} m/s @ ${speedKt} kt GS): Fog ${tFog.toFixed(2)} s (${Math.max(0, opts.achievableClimbFogM ?? 0).toFixed(0)} m climb) vs. EFB ${tEfb.toFixed(2)} s (${Math.max(0, opts.achievableClimbEfbM ?? 0).toFixed(0)} m climb).`
+      : `Source: src/physics.ts (closingTimeSeconds). Selected ${speedKt} kt: ${tFog.toFixed(2)} s in ${fogD} m fog vs. ${tEfb.toFixed(2)} s at ${efbD} m EFB alert.`;
+  parts.push(svgText(24, H - 14, footNote, "footnote"));
 
   return svgWrapper(
     W,
@@ -486,6 +495,7 @@ export function evaluateMarkerCableSuite(opts: MarkerCableFigureOptions = {}): {
 } {
   const spanM = Math.max(100, Math.min(1500, Math.round(opts.spanM ?? 500)));
   const altitudeM = Math.max(100, Math.min(5500, Math.round(opts.altitudeM ?? 2200)));
+  const tempOffsetC = Math.max(-25, Math.min(35, Math.round(opts.tempOffsetC ?? 0)));
   const windSpeedMs = Math.max(0, Math.min(45, Math.round(opts.windSpeedMs ?? 25)));
   const towerExtensionM = Math.max(1, Math.min(15, Number((opts.towerExtensionM ?? 5).toFixed(1))));
   const { markerCount, actualSpacingM } = computeMarkerCountForSpan(spanM, opts.markerSpacingM ?? 30);
@@ -499,6 +509,7 @@ export function evaluateMarkerCableSuite(opts: MarkerCableFigureOptions = {}): {
       ...cfg,
       spanM,
       altitudeM,
+      tempOffsetC,
       markerCount,
       windSpeedMs,
       towerExtensionM
@@ -522,7 +533,8 @@ export function evaluateMarkerCableSuite(opts: MarkerCableFigureOptions = {}): {
 export function renderMarkerCableMechanicsSvg(opts: MarkerCableFigureOptions = {}): string {
   const suite = evaluateMarkerCableSuite(opts);
   const { spanM, altitudeM, windSpeedMs, towerExtensionM, markerCount, actualSpacingM, entries } = suite;
-  const atm = isaAtmosphere(altitudeM);
+  const tempOffsetC = Math.max(-25, Math.min(35, Math.round(opts.tempOffsetC ?? 0)));
+  const atm = isaAtmosphere(altitudeM, tempOffsetC);
 
   const W = 960;
   const H = 515;
@@ -535,7 +547,7 @@ export function renderMarkerCableMechanicsSvg(opts: MarkerCableFigureOptions = {
     svgText(
       24,
       49,
-      `${spanM} m gorge span at ${altitudeM.toLocaleString("en-US")} m MSL (ISA ρ = ${atm.densityKgM3.toFixed(4)} kg/m³), ${markerCount} markers (${actualSpacingM.toFixed(2)} m spacing), Δh = ${towerExtensionM} m tower extension`,
+      `${spanM} m gorge span at ${altitudeM.toLocaleString("en-US")} m MSL (${tempOffsetC === 0 ? "ISA" : `ISA${tempOffsetC > 0 ? `+${tempOffsetC}` : tempOffsetC}°C`} ρ = ${atm.densityKgM3.toFixed(4)} kg/m³), ${markerCount} markers (${actualSpacingM.toFixed(2)} m spacing), Δh = ${towerExtensionM} m tower extension`,
       "subtitle"
     )
   );
@@ -561,6 +573,7 @@ export function renderMarkerCableMechanicsSvg(opts: MarkerCableFigureOptions = {
         ...cfg,
         spanM,
         altitudeM,
+        tempOffsetC,
         markerCount,
         windSpeedMs: v,
         towerExtensionM
@@ -966,6 +979,7 @@ export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}):
   const bufH = Math.max(100, Math.min(2000, Math.round(opts.horizontalBufferM ?? 300)));
   const bufV = Math.max(50, Math.min(1000, Math.round(opts.verticalBufferM ?? 150)));
   const mastM = Math.max(1, Math.min(15, Number((opts.towerExtensionM ?? 5).toFixed(1))));
+  const showMarker = opts.showMarkerCable ?? true;
   const ropeText =
     typeof opts.ropeDiameterMm === "number" && Number.isFinite(opts.ropeDiameterMm)
       ? `${Math.round(opts.ropeDiameterMm)} mm`
@@ -979,7 +993,9 @@ export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}):
     svgText(
       24,
       30,
-      "Valley Gorge Cross-Section: Dual-Cable Marker Wire vs. 3D EFB Clearance Envelope",
+      showMarker
+        ? "Valley Gorge Cross-Section: Dual-Cable Marker Wire vs. 3D EFB Clearance Envelope"
+        : "Valley Gorge Cross-Section: Unmarked Steel Cable vs. 3D EFB Clearance Envelope",
       "title"
     )
   );
@@ -987,7 +1003,9 @@ export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}):
     svgText(
       24,
       49,
-      `Schematic showing the "duck-under" hazard on raised marker wires versus conservative GPS/EFB obstacle clearance (+${bufV} m V, ±${bufH} m H)`,
+      showMarker
+        ? `Schematic showing the "duck-under" hazard on raised marker wires versus conservative GPS/EFB obstacle clearance (+${bufV} m V, ±${bufH} m H)`
+        : `Schematic of a bare unmarked material ropeway / tuin cable (no overhead marker balls) versus 3D GPS/EFB clearance (+${bufV} m V, ±${bufH} m H)`,
       "subtitle"
     )
   );
@@ -1037,9 +1055,11 @@ export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}):
   parts.push(
     `  <rect x="${ax - 6}" y="${aHubY}" width="12" height="${aBaseY - aHubY}" fill="#4b5563" stroke="#111827" stroke-width="1" />`
   );
-  parts.push(
-    `  <line x1="${ax}" y1="${aTopY}" x2="${ax}" y2="${aHubY}" stroke="${PALETTE.vermilion}" stroke-width="2.5" />`
-  );
+  if (showMarker) {
+    parts.push(
+      `  <line x1="${ax}" y1="${aTopY}" x2="${ax}" y2="${aHubY}" stroke="${PALETTE.vermilion}" stroke-width="2.5" />`
+    );
+  }
   parts.push(svgText(ax - 12, aBaseY + 18, "Anchor A", "annoBold", { anchor: "end" }));
   parts.push(svgText(ax - 12, aBaseY + 31, "(Live GPS fix)", "footnote", { anchor: "end" }));
 
@@ -1051,48 +1071,62 @@ export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}):
   parts.push(
     `  <rect x="${bx - 6}" y="${bHubY}" width="12" height="${bBaseY - bHubY}" fill="#4b5563" stroke="#111827" stroke-width="1" />`
   );
-  parts.push(
-    `  <line x1="${bx}" y1="${bTopY}" x2="${bx}" y2="${bHubY}" stroke="${PALETTE.vermilion}" stroke-width="2.5" />`
-  );
+  if (showMarker) {
+    parts.push(
+      `  <line x1="${bx}" y1="${bTopY}" x2="${bx}" y2="${bHubY}" stroke="${PALETTE.vermilion}" stroke-width="2.5" />`
+    );
+  }
   parts.push(svgText(bx + 12, bBaseY + 18, "Anchor B", "annoBold"));
   parts.push(svgText(bx + 12, bBaseY + 31, "(GPS or Sat tap)", "footnote"));
 
-  // Load-bearing haul cable and upper marker cable
+  // Load-bearing haul cable (always present) and optional upper marker cable
   parts.push(
     `  <path d="M ${ax},${aHubY} Q 439,352 ${bx},${bHubY}" fill="none" stroke="#1f2937" stroke-width="2.4" />`
   );
-  parts.push(
-    `  <path d="M ${ax},${aTopY} Q 439,268 ${bx},${bTopY}" fill="none" stroke="${PALETTE.vermilion}" stroke-width="1.6" stroke-dasharray="5,3" />`
-  );
-
-  const quadPt = (
-    t: number,
-    xA: number,
-    yA: number,
-    xC: number,
-    yC: number,
-    xB: number,
-    yB: number
-  ) => ({
-    x: (1 - t) * (1 - t) * xA + 2 * (1 - t) * t * xC + t * t * xB,
-    y: (1 - t) * (1 - t) * yA + 2 * (1 - t) * t * yC + t * t * yB
-  });
-  for (const t of [0.16, 0.33, 0.5, 0.67, 0.84]) {
-    const p = quadPt(t, ax, aTopY, 439, 268, bx, bTopY);
+  if (showMarker) {
     parts.push(
-      `  <circle cx="${fmt(p.x)}" cy="${fmt(p.y)}" r="5.5" fill="${PALETTE.vermilion}" stroke="#ffffff" stroke-width="1.1" />`
+      `  <path d="M ${ax},${aTopY} Q 439,268 ${bx},${bTopY}" fill="none" stroke="${PALETTE.vermilion}" stroke-width="1.6" stroke-dasharray="5,3" />`
+    );
+
+    const quadPt = (
+      t: number,
+      xA: number,
+      yA: number,
+      xC: number,
+      yC: number,
+      xB: number,
+      yB: number
+    ) => ({
+      x: (1 - t) * (1 - t) * xA + 2 * (1 - t) * t * xC + t * t * xB,
+      y: (1 - t) * (1 - t) * yA + 2 * (1 - t) * t * yC + t * t * yB
+    });
+    for (const t of [0.16, 0.33, 0.5, 0.67, 0.84]) {
+      const p = quadPt(t, ax, aTopY, 439, 268, bx, bTopY);
+      parts.push(
+        `  <circle cx="${fmt(p.x)}" cy="${fmt(p.y)}" r="5.5" fill="${PALETTE.vermilion}" stroke="#ffffff" stroke-width="1.1" />`
+      );
+    }
+
+    parts.push(
+      svgText(
+        405,
+        192,
+        `Upper marker cable + 600 mm orange spheres (+${mastM} m mast)`,
+        "annoBold",
+        { anchor: "middle", fill: PALETTE.vermilionText }
+      )
+    );
+  } else {
+    parts.push(
+      svgText(
+        440,
+        205,
+        "No upper marker wire mounted (typical Nepal ropeway / tuin site)",
+        "annoBold",
+        { anchor: "middle", fill: PALETTE.crimson }
+      )
     );
   }
-
-  parts.push(
-    svgText(
-      405,
-      192,
-      `Upper marker cable + 600 mm orange spheres (+${mastM} m mast)`,
-      "annoBold",
-      { anchor: "middle", fill: PALETTE.vermilionText }
-    )
-  );
   parts.push(
     svgText(466, 315, `Unmarked load-bearing steel haul rope (${ropeText})`, "annoBold", {
       anchor: "middle",
@@ -1129,11 +1163,24 @@ export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}):
     `  <rect x="278" y="328" width="256" height="32" rx="3" fill="#ffffff" stroke="${PALETTE.crimson}" stroke-width="1" />`
   );
   parts.push(
-    svgText(286, 341, '"Duck-under" risk in marginal visibility:', "annoBold", {
-      fill: PALETTE.crimson
-    })
+    svgText(
+      286,
+      341,
+      showMarker ? '"Duck-under" risk in marginal visibility:' : "Unmarked wire hazard in fog/flat light:",
+      "annoBold",
+      { fill: PALETTE.crimson }
+    )
   );
-  parts.push(svgText(286, 354, "Descending below spheres enters unseen haul rope", "footnote"));
+  parts.push(
+    svgText(
+      286,
+      354,
+      showMarker
+        ? "Descending below spheres enters unseen haul rope"
+        : "Thin dark steel rope blends into canyon rock walls",
+      "footnote"
+    )
+  );
 
   const dimX = 716;
   parts.push(

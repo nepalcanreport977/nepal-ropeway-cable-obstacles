@@ -3,6 +3,7 @@ export * from "./sanitize.js";
 export * from "./geo.js";
 export * from "./dedup.js";
 export * from "./credentials.js";
+export * from "./helicopters.js";
 export * from "./physics.js";
 export * from "./validator.js";
 export * from "./lifecycle.js";

@@ -81,7 +81,7 @@ import {
   saveDraftToStorage,
   type DraftFormState
 } from "./draft-state.js";
-import { initAuditSandbox, resizeSandboxStage, setSandboxVisibility } from "./sandbox.js";
+import { initAuditSandbox, resizeSandboxStage, setSandboxVisibility, syncSandboxLayout } from "./sandbox.js";
 import { buildBrowserZipBytes } from "./zip-browser.js";
 
 // Tell MapLibre GL JS v6 where Vite emitted the self-hosted worker bundle
@@ -225,6 +225,7 @@ function setMobilePane(next: MobilePane): void {
   document.querySelectorAll<HTMLButtonElement>(".mobile-pane-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.mobilePane === next);
   });
+  syncSandboxLayout(activeLayout);
   scheduleMapResize();
   resizeSandboxStage();
 }
@@ -252,8 +253,14 @@ function syncLayoutMode(): void {
 function setViewPref(next: DevicePref): void {
   viewPref = next;
   syncLayoutMode();
-  window.setTimeout(scheduleMapResize, 80);
-  window.setTimeout(scheduleMapResize, 220);
+  window.setTimeout(() => {
+    scheduleMapResize();
+    resizeSandboxStage();
+  }, 80);
+  window.setTimeout(() => {
+    scheduleMapResize();
+    resizeSandboxStage();
+  }, 220);
 }
 
 function showToast(message: string, kind: "ok" | "err" = "ok"): void {
@@ -1482,16 +1489,22 @@ function wireEvents(): void {
   byId("btn-pick-b").addEventListener("click", () => setPickMode(pickMode === "b" ? "none" : "b"));
   byId("btn-clear-draft").addEventListener("click", () => clearDraftForm());
 
-  ["a-lat", "a-lon", "a-elev"].forEach((id) => {
+  ["a-lat", "a-lon"].forEach((id) => {
     byId<HTMLInputElement>(id).addEventListener("input", () => {
       anchorACapturedViaGps = false;
       persistDraftNow();
       refreshDraftPreview();
     });
   });
-  ["b-lat", "b-lon", "b-elev"].forEach((id) => {
+  ["b-lat", "b-lon"].forEach((id) => {
     byId<HTMLInputElement>(id).addEventListener("input", () => {
       anchorBCapturedViaGps = false;
+      persistDraftNow();
+      refreshDraftPreview();
+    });
+  });
+  ["a-elev", "b-elev"].forEach((id) => {
+    byId<HTMLInputElement>(id).addEventListener("input", () => {
       persistDraftNow();
       refreshDraftPreview();
     });
