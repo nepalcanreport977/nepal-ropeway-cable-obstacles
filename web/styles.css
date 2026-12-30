@@ -769,9 +769,16 @@ body[data-view-pref="laptop"] #layout-badge {
   background: var(--surface);
   overflow-y: auto;
   overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   min-height: 0;
   min-width: 0;
   width: 100%;
+}
+
+.sidebar > *,
+.side-panel > *,
+.form-section > * {
+  flex-shrink: 0;
 }
 
 .sub-tabs-wrap {
@@ -1541,8 +1548,18 @@ body[data-view-pref="laptop"] #layout-badge {
   top: 12px;
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
-  padding-right: 2px;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
+  padding-bottom: 12px;
   min-width: 0;
+}
+
+.sandbox-controls > *,
+.sandbox-main > *,
+.sandbox-results > *,
+.group-body > * {
+  flex-shrink: 0;
 }
 
 .sandbox-main {
@@ -2260,7 +2277,7 @@ body[data-active-layout="tablet-portrait"] .main-tabs {
 }
 body[data-active-layout="tablet-portrait"] .workspace {
   grid-template-columns: minmax(0, 1fr) 340px;
-  height: calc(100dvh - 134px);
+  height: calc(100dvh - 142px);
 }
 body[data-active-layout="tablet-portrait"] .map-legend {
   max-width: calc(100% - 32px);

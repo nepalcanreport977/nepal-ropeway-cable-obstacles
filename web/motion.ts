@@ -12,8 +12,29 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
+ * Returns true only if `node` sits inside an internal container that is actually
+ * vertically scrollable right now (e.g. desktop/tablet sidebar or sandbox control rail).
+ * Horizontal-only scrollers (tables) and unclipped mobile stacks fall through to page scroll.
+ */
+function hasScrollableYContainer(node: HTMLElement | null): boolean {
+  let el: HTMLElement | null = node;
+  while (el && el !== document.body && el !== document.documentElement) {
+    const style = window.getComputedStyle(el);
+    const overflowY = style.overflowY;
+    if (
+      (overflowY === "auto" || overflowY === "scroll") &&
+      el.scrollHeight > el.clientHeight + 1
+    ) {
+      return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+
+/**
  * Initializes smooth inertia scrolling for document-level flows (Flight Audit Sandbox)
- * while isolating MapLibre canvases and internal scroll containers via `data-lenis-prevent`.
+ * while isolating MapLibre canvases and genuinely scrollable inner panels.
  */
 export function initSmoothScroll(): void {
   if (typeof window === "undefined" || prefersReducedMotion()) return;
@@ -28,6 +49,7 @@ export function initSmoothScroll(): void {
     prevent: (node: HTMLElement) => {
       if (node.closest("[data-lenis-prevent]")) return true;
       if (node.closest(".map-canvas")) return true;
+      if (hasScrollableYContainer(node)) return true;
       return false;
     }
   });
