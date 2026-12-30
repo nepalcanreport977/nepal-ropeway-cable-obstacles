@@ -71,8 +71,9 @@ export function safeJsonParse<T = unknown>(
   raw: string,
   maxBytes: number = MAX_JSON_BYTES
 ): T {
-  const approxBytes = raw.length * 2;
-  if (approxBytes > maxBytes * 2 && new TextEncoder().encode(raw).byteLength > maxBytes) {
+  // Worst-case UTF-8 expansion for a JS UTF-16 code unit is 3 bytes
+  // (BMP chars U+0800..U+FFFF, including Nepali Devanagari U+0900..U+097F).
+  if (raw.length * 3 > maxBytes && new TextEncoder().encode(raw).byteLength > maxBytes) {
     throw new SecurityError(`JSON payload exceeds maximum allowed size (${maxBytes} bytes).`);
   }
 

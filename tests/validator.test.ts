@@ -58,4 +58,57 @@ describe("validator", () => {
     const issues = validateSpan(forgedArchive);
     expect(issues.some((i) => i.message.includes("Two-key violation"))).toBe(true);
   });
+
+  it("rejects invalid status/category enums and out-of-range buffers", () => {
+    const invalidEnums = {
+      ...sampleSpans[0]!,
+      status: "bogus" as unknown as CableSpan["status"],
+      category: "invalid_wire" as unknown as CableSpan["category"],
+      capture_method: "guess" as unknown as CableSpan["capture_method"],
+      buffer_horizontal_m: 999999,
+      buffer_vertical_m: 5000
+    };
+    const issues = validateSpan(invalidEnums);
+    expect(issues.some((i) => i.field === "status" && i.severity === "error")).toBe(true);
+    expect(issues.some((i) => i.field === "category" && i.severity === "error")).toBe(true);
+    expect(issues.some((i) => i.field === "capture_method" && i.severity === "error")).toBe(true);
+    expect(issues.some((i) => i.field === "buffer_horizontal_m" && i.severity === "error")).toBe(true);
+    expect(issues.some((i) => i.field === "buffer_vertical_m" && i.severity === "error")).toBe(true);
+  });
+
+  it("catches two-key violation in latest removal cycle after an earlier reinstatement", () => {
+    const multiCycleForge: CableSpan = {
+      ...sampleSpans[0]!,
+      status: "archived",
+      history: [
+        ...sampleSpans[0]!.history,
+        {
+          at: "2026-12-29T01:00:00Z",
+          actor_id: "pilot-old",
+          actor_tier: "tier1_aviation",
+          action: "flagged_removed"
+        },
+        {
+          at: "2026-12-29T02:00:00Z",
+          actor_id: "pilot-other",
+          actor_tier: "tier1_aviation",
+          action: "reinstated"
+        },
+        {
+          at: "2026-12-29T03:00:00Z",
+          actor_id: "pilot-sneaky",
+          actor_tier: "tier1_aviation",
+          action: "flagged_removed"
+        },
+        {
+          at: "2026-12-29T04:00:00Z",
+          actor_id: "PILOT-SNEAKY ",
+          actor_tier: "tier1_aviation",
+          action: "removal_confirmed"
+        }
+      ]
+    };
+    const issues = validateSpan(multiCycleForge);
+    expect(issues.some((i) => i.message.includes("Two-key violation"))).toBe(true);
+  });
 });

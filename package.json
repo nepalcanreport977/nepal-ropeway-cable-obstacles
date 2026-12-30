@@ -1,7 +1,7 @@
 {
   "name": "nepal-ropeway-cable-obstacles",
-  "version": "0.3.2",
-  "description": "Hardened data schema, OCR/Ed25519 credential gate, spatial deduplication, engineering audit, and cockpit EFB exporters for suspended material ropeways and aerial cable obstacles in Nepal.",
+  "version": "0.4.2",
+  "description": "Hardened data schema, OCR/Ed25519 credential gate, spatial deduplication, engineering audit, cockpit EFB exporters, and Phase 2a MapLibre GL field-intake web app for suspended material ropeways and aerial cable obstacles in Nepal.",
   "license": "MIT",
   "author": {
     "name": "Nepal Can Report",
@@ -28,7 +28,11 @@
     "export:sample": "tsx src/cli.ts --input data/examples/sample-spans.json --out dist/sample-exports --include-synthetic",
     "pack:foreflight": "tsx src/cli.ts --input data/examples/sample-spans.json --out dist/sample-exports --include-synthetic --pack-foreflight",
     "audit:calcs": "tsx src/audit-cli.ts",
-    "generate:figures": "tsx src/generate-figures.ts"
+    "generate:figures": "tsx src/generate-figures.ts",
+    "dev": "vite",
+    "typecheck:web": "tsc -p tsconfig.web.json --noEmit",
+    "build:web": "vite build",
+    "preview:web": "vite preview --port 4174"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -37,7 +41,8 @@
     "@types/node": "^22.10.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "maplibre-gl": "^6.23.1",
+    "vite": "^8.4.6"
   }
 }

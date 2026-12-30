@@ -19,8 +19,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run typecheck:web
       - run: npm test
       - run: npm run audit:calcs
       - run: npm run generate:figures
       - run: npm run validate:sample
       - run: npm run pack:foreflight
+      - run: npm run build:web

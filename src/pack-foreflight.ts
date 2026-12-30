@@ -29,13 +29,22 @@ function crc32(buf: Buffer): number {
 }
 
 export function buildZipBuffer(entries: ZipEntryInput[]): Buffer {
+  if (entries.length > 0xffff) {
+    throw new Error("PKZIP archive exceeds maximum 65535 entries.");
+  }
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
   let offset = 0;
 
   for (const entry of entries) {
-    // Reject path traversal in zip member names
-    if (entry.name.startsWith("/") || entry.name.includes("..")) {
+    // Reject path traversal, Windows backslashes, null bytes, or empty names
+    if (
+      !entry.name ||
+      entry.name.startsWith("/") ||
+      entry.name.includes("\\") ||
+      entry.name.includes("..") ||
+      entry.name.includes("\0")
+    ) {
       throw new Error(`Unsafe zip entry name: ${entry.name}`);
     }
 

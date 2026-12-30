@@ -37,16 +37,18 @@ export function hashCredentialId(fingerprintPayload: string, salt: string): stri
 function canonicalAttestationPayload(
   att: Omit<ActorAttestation, "signature_b64">
 ): Buffer {
-  const canonical = [
-    `v=${att.version}`,
-    `actor=${att.actor_id}`,
-    `tier=${att.tier}`,
-    `issuer=${att.issuer}`,
-    `cred=${att.credential_hash}`,
-    `ocr=${att.ocr_verified ? "1" : "0"}`,
-    `iat=${att.issued_at}`,
-    `exp=${att.expires_at}`
-  ].join("|");
+  // Use unambiguous JSON tuple serialization so '|' or delimiter characters
+  // inside actor_id can never collide with adjacent fields.
+  const canonical = JSON.stringify([
+    att.version,
+    att.actor_id,
+    att.tier,
+    att.issuer,
+    att.credential_hash,
+    att.ocr_verified,
+    att.issued_at,
+    att.expires_at
+  ]);
   return Buffer.from(canonical, "utf8");
 }
 
@@ -70,15 +72,26 @@ export function issueActorAttestation(
     );
   }
 
+  const cleanActorId = params.actorId.trim();
+  if (cleanActorId.length < 2 || cleanActorId.length > 64) {
+    throw new SecurityError("Attestation actorId must be between 2 and 64 characters.");
+  }
   const issuedAt = params.issuedAtIso ?? new Date().toISOString();
+  const issuedMs = Date.parse(issuedAt);
+  if (Number.isNaN(issuedMs)) {
+    throw new SecurityError("Attestation issuedAtIso must be a valid ISO-8601 timestamp.");
+  }
   const validDays = params.validDays ?? 180;
+  if (!Number.isFinite(validDays) || validDays <= 0 || validDays > 3650) {
+    throw new SecurityError("Attestation validDays must be between 1 and 3650.");
+  }
   const expiresAt = new Date(
-    Date.parse(issuedAt) + validDays * 24 * 60 * 60 * 1000
+    issuedMs + validDays * 24 * 60 * 60 * 1000
   ).toISOString();
 
   const unsigned: Omit<ActorAttestation, "signature_b64"> = {
     version: 1,
-    actor_id: params.actorId,
+    actor_id: cleanActorId,
     tier: params.tier,
     issuer: params.issuer,
     credential_hash: hashCredentialId(

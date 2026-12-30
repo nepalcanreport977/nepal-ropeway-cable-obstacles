@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- NRCO_CSP_META -->
+    <title>Nepal Ropeway &amp; Cable Obstacles — Phase 2a Field Intake</title>
+    <meta
+      name="description"
+      content="Open-source MapLibre GL obstacle viewer, one-bank GPS + opposite-ridge tap reporting prototype, pixel-stamped photo intake, and cockpit EFB exporter by Nepal Can Report."
+    />
+  </head>
+  <body data-view-pref="auto" data-mobile-pane="split">
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-badge" aria-hidden="true">NRCO</span>
+          <div class="brand-copy">
+            <h1 class="brand-title">Nepal Ropeway &amp; Cable Obstacles</h1>
+            <p class="brand-sub">
+              Open technical prototype by
+              <a href="https://www.nepalcanreport.com" target="_blank" rel="noopener noreferrer">Nepal Can Report</a>
+              · Not affiliated with CAAN or Govt. of Nepal
+            </p>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <div class="layout-switch" role="group" aria-label="Device layout mode">
+            <button type="button" class="layout-btn active" data-view-mode="auto" id="btn-view-auto" title="Auto-detect Phone, Tablet, or Laptop">Auto</button>
+            <button type="button" class="layout-btn" data-view-mode="phone" id="btn-view-phone" title="Preview Phone layout">Phone</button>
+            <button type="button" class="layout-btn" data-view-mode="tablet" id="btn-view-tablet" title="Preview Tablet / iPad layout">Tablet</button>
+            <button type="button" class="layout-btn" data-view-mode="laptop" id="btn-view-laptop" title="Preview Laptop layout">Laptop</button>
+          </div>
+          <div class="header-status">
+            <span id="layout-badge" class="pill pill-blue">Auto</span>
+            <span id="network-badge" class="pill pill-online">Online</span>
+            <span id="queue-badge" class="pill pill-muted">0 local photos</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="demo-banner" role="alert">
+        <strong>SYNTHETIC DEMO DATA — NOT FOR FLIGHT:</strong>
+        Phase 2a runs entirely in your browser (IndexedDB local storage). Records and role switches are
+        demonstration prototypes; production deployments require server-side Ed25519 attestation
+        (see <code>SECURITY.md</code>).
+      </div>
+
+      <nav class="main-tabs" aria-label="Primary sections">
+        <button type="button" class="tab-btn active" data-main-tab="map-intake" id="tab-map-intake">
+          Tab 1: Obstacle Map &amp; Field Intake
+        </button>
+        <button type="button" class="tab-btn" data-main-tab="audit-sandbox" id="tab-audit-sandbox">
+          Tab 2: Engineering Audit Sandbox <span class="tab-tag">Phase 2b</span>
+        </button>
+      </nav>
+
+      <!-- Phone-only view switch (Full Map / Split View / Form & List) -->
+      <div id="mobile-view-bar" class="mobile-view-bar" role="group" aria-label="Mobile screen view">
+        <button type="button" class="mobile-pane-btn" data-mobile-pane="map" id="btn-mob-map">Full Map</button>
+        <button type="button" class="mobile-pane-btn active" data-mobile-pane="split" id="btn-mob-split">Split View</button>
+        <button type="button" class="mobile-pane-btn" data-mobile-pane="panel" id="btn-mob-panel">Form &amp; List</button>
+      </div>
+
+      <main id="panel-map-intake" class="workspace">
+        <section class="map-column" aria-label="Interactive Nepal cable map">
+          <div class="map-toolbar">
+            <div class="toolbar-group" role="group" aria-label="Basemap switcher">
+              <button type="button" id="btn-base-sat" class="tool-btn active">Satellite</button>
+              <button type="button" id="btn-base-osm" class="tool-btn">Streets</button>
+            </div>
+            <div class="toolbar-group" role="group" aria-label="Quick fly-to presets">
+              <button type="button" class="tool-btn" data-fly="nepal">Nepal</button>
+              <button type="button" class="tool-btn" data-fly="NRCO-SYN-001">Dolakha</button>
+              <button type="button" class="tool-btn" data-fly="NRCO-SYN-002">Gorkha</button>
+              <button type="button" class="tool-btn" data-fly="NRCO-SYN-003">Kaski</button>
+            </div>
+          </div>
+
+          <div id="map-pick-banner" class="map-pick-banner hidden" role="status" aria-live="polite">
+            <span id="map-pick-banner-text">Tap the map to place pin.</span>
+            <button type="button" id="btn-cancel-pick" class="btn-banner-cancel">Cancel</button>
+          </div>
+
+          <div id="map" class="map-canvas" role="region" aria-label="MapLibre GL obstacle map"></div>
+          <div id="map-fallback" class="map-fallback hidden" role="alert"></div>
+
+          <div class="map-legend" aria-label="Corridor status legend">
+            <span class="legend-item"><span class="swatch swatch-active"></span> Active (300 m H / +150 m V)</span>
+            <span class="legend-item"><span class="swatch swatch-pending"></span> Pending removal (1st key only)</span>
+            <span class="legend-item"><span class="swatch swatch-provisional"></span> Provisional (citizen photo)</span>
+            <span class="legend-item"><span class="swatch swatch-draft"></span> Draft span preview</span>
+          </div>
+        </section>
+
+        <aside class="sidebar" aria-label="Field intake and registry controls">
+          <div class="sub-tabs" role="tablist">
+            <button type="button" class="sub-tab active" data-side-tab="report" role="tab" aria-selected="true">
+              Report Cable
+            </button>
+            <button type="button" class="sub-tab" data-side-tab="registry" role="tab" aria-selected="false">
+              Registry &amp; 2-Key
+            </button>
+            <button type="button" class="sub-tab" data-side-tab="exports" role="tab" aria-selected="false">
+              Exports
+            </button>
+          </div>
+
+          <div id="global-toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+          <!-- SIDE TAB 1: REPORT CABLE -->
+          <section id="side-report" class="side-panel">
+            <div class="card">
+              <h2 class="card-title">1. Simulated Reporter Role</h2>
+              <p class="hint">
+                Demo-only role switcher. Live deployments enforce authority-signed Ed25519 tokens.
+              </p>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Tier</span>
+                  <select id="actor-tier">
+                    <option value="tier3_public">Tier 3 — Public (photo required → provisional)</option>
+                    <option value="tier1_aviation">Tier 1 — Aviation (pilot/officer → active)</option>
+                    <option value="tier2_project">Tier 2 — Project (hydro/engineer → active)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Actor ID</span>
+                  <input id="actor-id" type="text" value="demo-citizen-01" maxlength="64" autocomplete="off" />
+                </label>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="card-title">2. Cable Details</h2>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Span Name</span>
+                  <input id="in-name" type="text" placeholder="e.g. Kaligandaki Haul Line" maxlength="80" />
+                </label>
+                <label class="field">
+                  <span>District</span>
+                  <input id="in-district" type="text" placeholder="e.g. Kaski" maxlength="48" />
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Category</span>
+                  <select id="in-category">
+                    <option value="material_ropeway">Material ropeway</option>
+                    <option value="tuin">Tuin river crossing</option>
+                    <option value="transmission_span">Transmission span</option>
+                    <option value="zipline">Zipline</option>
+                    <option value="other">Other aerial wire</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Buffer (H / V meters)</span>
+                  <div class="inline-pair">
+                    <input id="in-buf-h" type="number" value="300" min="100" max="2000" step="10" aria-label="Horizontal buffer meters" />
+                    <input id="in-buf-v" type="number" value="150" min="50" max="1000" step="10" aria-label="Vertical buffer meters" />
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div class="card card-span-full">
+              <h2 class="card-title">3. Anchor A (Your Bank) &amp; Anchor B (Opposite Bank)</h2>
+              <p class="hint">
+                No compass bearings used (winches deflect phone magnetometers). Lock Anchor A with GPS, then tap the opposite tower on Satellite view.
+              </p>
+
+              <div class="anchor-actions">
+                <button type="button" id="btn-gps-a" class="btn btn-primary">Use Live GPS (A)</button>
+                <button type="button" id="btn-pick-a" class="btn btn-outline">Tap Map (A)</button>
+                <button type="button" id="btn-pick-b" class="btn btn-outline">Tap Opposite Bank (B)</button>
+                <button type="button" id="btn-clear-draft" class="btn btn-ghost">Clear</button>
+              </div>
+              <div id="pick-mode-note" class="status-line hidden"></div>
+
+              <div class="anchor-pair-grid">
+                <div class="anchor-block">
+                  <div class="anchor-heading">Anchor A — Starting Bank</div>
+                  <div class="grid-3">
+                    <label class="field"><span>Lat</span><input id="a-lat" type="number" step="0.00001" inputmode="decimal" placeholder="28.34500" /></label>
+                    <label class="field"><span>Lon</span><input id="a-lon" type="number" step="0.00001" inputmode="decimal" placeholder="83.92100" /></label>
+                    <label class="field field-elev"><span>Elev (m)</span><input id="a-elev" type="number" step="1" inputmode="numeric" placeholder="1820" /></label>
+                  </div>
+                  <div id="gps-a-status" class="hint">No live GPS lock captured yet.</div>
+                </div>
+
+                <div class="anchor-block">
+                  <div class="anchor-heading">Anchor B — Opposite Bank</div>
+                  <div class="grid-3">
+                    <label class="field"><span>Lat</span><input id="b-lat" type="number" step="0.00001" inputmode="decimal" placeholder="28.34810" /></label>
+                    <label class="field"><span>Lon</span><input id="b-lon" type="number" step="0.00001" inputmode="decimal" placeholder="83.92540" /></label>
+                    <label class="field field-elev"><span>Elev (m)</span><input id="b-elev" type="number" step="1" inputmode="numeric" placeholder="1950" /></label>
+                  </div>
+                </div>
+              </div>
+
+              <div id="draft-metrics" class="metrics-box hidden"></div>
+              <div id="dup-alert" class="alert-box hidden"></div>
+            </div>
+
+            <div class="card card-span-full">
+              <h2 class="card-title">4. Live Photo + Bottom Coordinate Stamp</h2>
+              <p class="hint">
+                Captures GPS at shutter time, appends a dark coordinate strip <em>below</em> the photo
+                (anchor stays unobstructed), strips personal device EXIF, and queues offline in IndexedDB.
+                Required for Tier 3 public reports.
+              </p>
+              <div class="photo-controls">
+                <label class="btn btn-outline file-label">
+                  <span>Take / Select Cable Photo</span>
+                  <input id="photo-input" type="file" accept="image/*" capture="environment" class="sr-only" />
+                </label>
+                <label class="checkbox-row">
+                  <input id="photo-allow-fallback" type="checkbox" />
+                  <span>Desktop test mode: allow Anchor A / coarse GPS (&gt;50 m) when camera has no fresh fix</span>
+                </label>
+              </div>
+              <div id="photo-status" class="hint">No photo attached.</div>
+              <div id="photo-preview-wrap" class="photo-preview-wrap hidden">
+                <img id="photo-preview-img" alt="Stamped cable photograph preview" />
+                <div class="photo-preview-meta">
+                  <code id="photo-sha-text"></code>
+                  <a id="photo-download-link" class="link-btn" download="nrco-stamped-photo.jpg">Inspect / Save JPG</a>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" id="btn-submit-span" class="btn btn-submit card-span-full">
+              Validate &amp; Save Cable Span (Local IndexedDB)
+            </button>
+          </section>
+
+          <!-- SIDE TAB 2: REGISTRY & 2-KEY -->
+          <section id="side-registry" class="side-panel hidden">
+            <div class="card registry-list-card">
+              <div class="row-between">
+                <h2 class="card-title">Registry List</h2>
+                <select id="filter-status" aria-label="Filter spans by status">
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="pending_removal">Pending removal</option>
+                  <option value="provisional">Provisional</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
+              <div id="span-list" class="span-list"></div>
+            </div>
+
+            <div id="inspector-card" class="card registry-insp-card hidden">
+              <div class="row-between">
+                <h2 id="insp-title" class="card-title">Span Details</h2>
+                <span id="insp-status" class="badge">active</span>
+              </div>
+              <div id="insp-meta" class="insp-meta"></div>
+              <div id="insp-photo-wrap" class="photo-preview-wrap hidden">
+                <img id="insp-photo-img" alt="Attached field evidence photo" />
+                <div class="photo-preview-meta">
+                  <code id="insp-photo-stamp"></code>
+                </div>
+              </div>
+
+              <div class="two-key-box">
+                <h3 class="mini-title">Two-Key Removal &amp; Verification Simulator</h3>
+                <p class="hint">
+                  Uses your active role &amp; Actor ID from the <strong>Report Cable</strong> tab.
+                  Change Actor ID (e.g. <code>demo-pilot-a</code> → <code>demo-pilot-b</code>) to test Key #2!
+                </p>
+                <div class="role-strip" id="insp-role-summary"></div>
+                <div id="insp-actions" class="action-grid"></div>
+                <div id="insp-error" class="alert-box alert-error hidden"></div>
+              </div>
+
+              <h3 class="mini-title">Audit History</h3>
+              <ul id="insp-history" class="history-list"></ul>
+            </div>
+          </section>
+
+          <!-- SIDE TAB 3: EXPORTS -->
+          <section id="side-exports" class="side-panel hidden">
+            <div class="card">
+              <h2 class="card-title">Cockpit EFB Exports (Zero Server)</h2>
+              <p class="hint">
+                Generated directly in your browser using <code>src/exporters/*</code>.
+                Synthetic fixtures are excluded by default in production exports unless enabled below.
+              </p>
+              <label class="checkbox-row">
+                <input id="exp-include-synthetic" type="checkbox" checked />
+                <span>Include synthetic demo fixtures &amp; local Phase 2a submissions (<code>"synthetic": true</code>)</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="exp-include-provisional" type="checkbox" checked />
+                <span>Include provisional citizen reports</span>
+              </label>
+              <div id="export-summary" class="hint"></div>
+
+              <div class="export-grid">
+                <button type="button" id="btn-exp-ffzip" class="btn btn-primary">ForeFlight Pack (.zip)</button>
+                <button type="button" id="btn-exp-geojson" class="btn btn-outline">GeoJSON (.geojson)</button>
+                <button type="button" id="btn-exp-kml" class="btn btn-outline">ForeFlight KML (.kml)</button>
+                <button type="button" id="btn-exp-csv" class="btn btn-outline">Waypoints CSV (ft)</button>
+                <button type="button" id="btn-exp-gpx" class="btn btn-outline">SkyDemon GPX (.gpx)</button>
+                <button type="button" id="btn-exp-json" class="btn btn-outline">Registry JSON (.json)</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="card-title">Import &amp; Reset Local Dataset</h2>
+              <p class="hint">
+                Imports are parsed via <code>safeJsonParse()</code> (blocks prototype pollution &amp; oversized files) and checked by <code>validateDataset()</code>.
+              </p>
+              <div class="export-grid">
+                <label class="btn btn-outline file-label">
+                  <span>Import Registry JSON</span>
+                  <input id="import-json-input" type="file" accept=".json,application/json" class="sr-only" />
+                </label>
+                <button type="button" id="btn-reset-demo" class="btn btn-danger-outline">Reset Demo Data</button>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </main>
+
+      <section id="panel-audit-sandbox" class="sandbox-placeholder hidden" aria-label="Engineering Audit Sandbox placeholder">
+        <div class="placeholder-card">
+          <span class="pill pill-amber">Coming Next — Phase 2b</span>
+          <h2>Interactive Engineering Audit Sandbox</h2>
+          <p>
+            Phase 2b wires live sliders (span length, altitude, wind speed, rotorcraft groundspeed,
+            fog visibility, and wire-rope diameter) directly into <code>src/physics.ts</code> and
+            <code>src/figures.ts</code> so policymakers, engineers, and journalists can stress-test
+            every assumption without leaving the browser—with a one-click reset back to the Dolakha
+            reference baseline.
+          </p>
+          <p>
+            Until Phase 2b ships, all four static audited engineering figures and the full calculation
+            tables remain available in the repository:
+          </p>
+          <a
+            class="btn btn-primary"
+            href="https://github.com/nepalcanreport977/nepal-ropeway-cable-obstacles/blob/main/docs/MITIGATION_ANALYSIS.md"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View Audited Figures &amp; Analysis on GitHub
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

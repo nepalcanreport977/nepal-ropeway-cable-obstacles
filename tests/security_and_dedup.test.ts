@@ -295,4 +295,66 @@ describe("defensive sanitization and ForeFlight Content Pack ZIP", () => {
     expect(zip.includes(Buffer.from("manifest.json"))).toBe(true);
     expect(zip.includes(Buffer.from("layers/test.kml"))).toBe(true);
   });
+
+  it("enforces UTF-8 byte cap accurately for 3-byte Devanagari payloads and rejects Windows backslash zip paths", () => {
+    // 400 Devanagari chars = 1,200 UTF-8 bytes (> 1,000 byte limit) even though raw.length is only ~406
+    const devanagariPayload = JSON.stringify({ note: "ने".repeat(200) });
+    expect(new TextEncoder().encode(devanagariPayload).byteLength).toBeGreaterThan(1000);
+    expect(() => safeJsonParse(devanagariPayload, 1000)).toThrow(SecurityError);
+
+    expect(() => buildZipBuffer([{ name: "layers\\evil.kml", content: "<kml/>" }])).toThrow();
+    expect(() => buildZipBuffer([{ name: "", content: "x" }])).toThrow();
+  });
+
+  it("rejects invalid attestation validDays and safely signs actor IDs containing delimiters", () => {
+    const keys = generateAuthorityKeyPair();
+    const ocr = evaluateIdCardOcr({
+      requestedTier: "tier1_aviation",
+      issuer: "CAAN_LICENSE",
+      claimedFullName: "Ramesh Thapa",
+      extractedFullName: "Ramesh Thapa",
+      extractedIdNumber: "CPL-7711",
+      rawText: "CAAN CPL-7711 RAMESH THAPA",
+      documentStyle: "printed_digital_id",
+      words: [
+        { text: "CAAN", confidence: 95 },
+        { text: "CPL-7711", confidence: 96 },
+        { text: "RAMESH", confidence: 94 },
+        { text: "THAPA", confidence: 93 }
+      ]
+    });
+
+    expect(() =>
+      issueActorAttestation(
+        {
+          actorId: "pilot-valid",
+          tier: "tier1_aviation",
+          issuer: "CAAN_LICENSE",
+          ocrResult: ocr,
+          credentialSalt: SALT,
+          validDays: 0
+        },
+        keys.privateKeyPem
+      )
+    ).toThrow(SecurityError);
+
+    const pipeAtt = issueActorAttestation(
+      {
+        actorId: "pilot|unit1",
+        tier: "tier1_aviation",
+        issuer: "CAAN_LICENSE",
+        ocrResult: ocr,
+        credentialSalt: SALT,
+        issuedAtIso: "2026-12-01T00:00:00Z",
+        validDays: 30
+      },
+      keys.privateKeyPem
+    );
+    expect(
+      verifyActorAttestation(pipeAtt, "pilot|unit1", "tier1_aviation", keys.publicKeyPem, "2026-12-15T00:00:00Z")
+    ).toBe(true);
+    expect(
+      verifyActorAttestation(pipeAtt, "pilot", "tier1_aviation", keys.publicKeyPem, "2026-12-15T00:00:00Z")
+    ).toBe(false);
+  });
 });

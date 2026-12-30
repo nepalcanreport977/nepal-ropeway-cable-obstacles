@@ -92,4 +92,19 @@ describe("lifecycle state machine", () => {
     const rejected = rejectProvisionalSpan(prov, pilotA);
     expect(rejected.status).toBe("archived");
   });
+
+  it("blocks same-actor two-key bypass via whitespace, zero-width chars, or case changes", () => {
+    const active = createSpan(baseInput, pilotA, "2026-12-29T00:00:00Z");
+    const pending = requestRemoval(active, pilotA, {}, "2026-12-29T02:00:00Z");
+
+    expect(() => confirmRemoval(pending, { id: "pilot-a ", tier: "tier1_aviation" })).toThrow(
+      LifecycleError
+    );
+    expect(() => confirmRemoval(pending, { id: "pilot-a\u200B", tier: "tier1_aviation" })).toThrow(
+      LifecycleError
+    );
+    expect(() => confirmRemoval(pending, { id: "PILOT-A", tier: "tier1_aviation" })).toThrow(
+      LifecycleError
+    );
+  });
 });

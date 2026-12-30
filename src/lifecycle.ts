@@ -59,21 +59,32 @@ function isVerifiedTier(tier: Actor["tier"]): tier is VerifiedTier {
   return tier === "tier1_aviation" || tier === "tier2_project";
 }
 
+function normalizeActorId(rawId: string): string {
+  const clean = sanitizeText(rawId, 64);
+  if (clean.length < 2) {
+    throw new LifecycleError("Actor ID must contain at least 2 visible characters.");
+  }
+  return clean;
+}
+
 function assertVerifiedAuthority(
   actor: Actor,
   nowIso: string,
   guards?: LifecycleGuardOptions
-): void {
+): string {
+  const cleanId = normalizeActorId(actor.id);
   if (!isVerifiedTier(actor.tier)) {
     throw new LifecycleError("Action requires a verified tier1_aviation or tier2_project actor.");
   }
   if (guards?.verifyAttestation) {
-    if (!actor.attestation || !guards.verifyAttestation(actor, nowIso)) {
+    const normalizedActor: Actor = { ...actor, id: cleanId };
+    if (!actor.attestation || !guards.verifyAttestation(normalizedActor, nowIso)) {
       throw new LifecycleError(
-        `Unverified ${actor.tier} actor '${actor.id}': missing, expired, or invalid signed ID attestation.`
+        `Unverified ${actor.tier} actor '${cleanId}': missing, expired, or invalid signed ID attestation.`
       );
     }
   }
+  return cleanId;
 }
 
 export function createSpan(
@@ -82,9 +93,10 @@ export function createSpan(
   nowIso: string = new Date().toISOString(),
   guards?: LifecycleGuardOptions
 ): CableSpan {
-  if (isVerifiedTier(actor.tier)) {
-    assertVerifiedAuthority(actor, nowIso, guards);
-  } else {
+  const actorId = isVerifiedTier(actor.tier)
+    ? assertVerifiedAuthority(actor, nowIso, guards)
+    : normalizeActorId(actor.id);
+  if (!isVerifiedTier(actor.tier)) {
     if (!input.evidence || input.evidence.type !== "live_photo") {
       throw new LifecycleError(
         "Public reports require live_photo evidence so moderators can verify the wire remotely."
@@ -126,7 +138,7 @@ export function createSpan(
     history: [
       {
         at: nowIso,
-        actor_id: sanitizeText(actor.id, 64),
+        actor_id: actorId,
         actor_tier: actor.tier,
         action: "created",
         evidence: input.evidence
@@ -148,7 +160,7 @@ export function verifyProvisionalSpan(
   note?: string,
   guards?: LifecycleGuardOptions
 ): CableSpan {
-  assertVerifiedAuthority(actor, nowIso, guards);
+  const actorId = assertVerifiedAuthority(actor, nowIso, guards);
   if (span.status !== "provisional") {
     throw new LifecycleError(`Cannot verify span in status '${span.status}'.`);
   }
@@ -161,7 +173,7 @@ export function verifyProvisionalSpan(
       ...span.history,
       {
         at: nowIso,
-        actor_id: sanitizeText(actor.id, 64),
+        actor_id: actorId,
         actor_tier: actor.tier,
         action: "verified",
         note: note ? sanitizeText(note, 300) : undefined
@@ -180,7 +192,7 @@ export function rejectProvisionalSpan(
   if (actor.tier !== "tier1_aviation") {
     throw new LifecycleError("Only tier1_aviation moderators can reject provisional reports.");
   }
-  assertVerifiedAuthority(actor, nowIso, guards);
+  const actorId = assertVerifiedAuthority(actor, nowIso, guards);
   if (span.status !== "provisional") {
     throw new LifecycleError("Only provisional spans can be rejected directly.");
   }
@@ -192,7 +204,7 @@ export function rejectProvisionalSpan(
       ...span.history,
       {
         at: nowIso,
-        actor_id: sanitizeText(actor.id, 64),
+        actor_id: actorId,
         actor_tier: actor.tier,
         action: "rejected_provisional",
         note: note ? sanitizeText(note, 300) : undefined
@@ -208,7 +220,7 @@ export function confirmSpanStillActive(
   note?: string,
   guards?: LifecycleGuardOptions
 ): CableSpan {
-  assertVerifiedAuthority(actor, nowIso, guards);
+  const actorId = assertVerifiedAuthority(actor, nowIso, guards);
   if (span.status === "archived") {
     throw new LifecycleError("Archived spans cannot be refreshed; create a new span record.");
   }
@@ -222,7 +234,7 @@ export function confirmSpanStillActive(
       ...span.history,
       {
         at: nowIso,
-        actor_id: sanitizeText(actor.id, 64),
+        actor_id: actorId,
         actor_tier: actor.tier,
         action: wasPendingRemoval ? "reinstated" : "confirmed_active",
         note: note ? sanitizeText(note, 300) : undefined
@@ -246,7 +258,7 @@ export function requestRemoval(
   nowIso: string = new Date().toISOString(),
   guards?: LifecycleGuardOptions
 ): CableSpan {
-  assertVerifiedAuthority(actor, nowIso, guards);
+  const actorId = assertVerifiedAuthority(actor, nowIso, guards);
   if (span.status !== "active") {
     throw new LifecycleError(
       `Removal can only be requested on active spans (current status: '${span.status}').`
@@ -262,7 +274,7 @@ export function requestRemoval(
     ...span,
     status: "pending_removal",
     removal_flag: {
-      actor_id: sanitizeText(actor.id, 64),
+      actor_id: actorId,
       actor_tier: actor.tier as VerifiedTier,
       at: nowIso,
       ground_photo_proof: groundPhotoProof,
@@ -272,7 +284,7 @@ export function requestRemoval(
       ...span.history,
       {
         at: nowIso,
-        actor_id: sanitizeText(actor.id, 64),
+        actor_id: actorId,
         actor_tier: actor.tier,
         action: "flagged_removed",
         evidence: options.evidence,
@@ -290,11 +302,12 @@ export function confirmRemoval(
   note?: string,
   guards?: LifecycleGuardOptions
 ): CableSpan {
-  assertVerifiedAuthority(actor, nowIso, guards);
+  const actorId = assertVerifiedAuthority(actor, nowIso, guards);
   if (span.status !== "pending_removal" || !span.removal_flag) {
     throw new LifecycleError("Span must be in pending_removal before archival can be confirmed.");
   }
-  if (span.removal_flag.actor_id === actor.id) {
+  const flagActorId = sanitizeText(span.removal_flag.actor_id, 64);
+  if (flagActorId.toLowerCase() === actorId.toLowerCase()) {
     throw new LifecycleError(
       "Two-key lock: a different verified actor must confirm removal."
     );
@@ -307,7 +320,7 @@ export function confirmRemoval(
       ...span.history,
       {
         at: nowIso,
-        actor_id: sanitizeText(actor.id, 64),
+        actor_id: actorId,
         actor_tier: actor.tier,
         action: "removal_confirmed",
         evidence,

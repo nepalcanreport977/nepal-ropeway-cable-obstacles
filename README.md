@@ -41,6 +41,13 @@ src/
     geojson.ts             RFC 7946 GeoJSON centerlines + CCW buffer polygons
   cli.ts                   Dataset validation, EFB export, and Content Pack packaging CLI
   audit-cli.ts             Prints the full calculation audit table for docs/MITIGATION_ANALYSIS.md
+web/                     Phase 2a static MapLibre GL v6 app (field intake, stamping, EFB export)
+  index.html, styles.css, main.ts
+  stamp-format.ts        Nepal Time (UTC+05:45) + LAT/LON footer stamp formatter
+  camera-stamp.ts        HTML5 canvas pixel stamper, EXIF strip, Web Crypto SHA-256
+  db.ts                  Offline-first IndexedDB storage queue (with memory fallback)
+  zip-browser.ts         Zero-dependency browser PKZIP builder (ForeFlight Content Pack)
+  layout-mode.ts         3-tier Phone / Tablet / Laptop layout resolver
 data/examples/
   sample-spans.json        Synthetic test records (excluded from exports by default)
 tests/                     Vitest suite (physics, validation, lifecycle, exports, security, dedup)
@@ -73,9 +80,23 @@ npm run pack:foreflight
 
 Records marked `"synthetic": true` are excluded from exports unless `--include-synthetic` is passed explicitly.
 
-## Planned Phase 2 work
+## Phase 2a — Interactive Web Map & Field Intake (GitHub Pages)
 
-Phase 1 delivers the engineering audit, schema, security/dedup/credential engine, and EFB exporters. Phase 2 adds a static browser-based MapLibre GL viewer and one-bank GPS + opposite-ridge satellite tap reporting prototype importing `src/` directly, followed by open contributor issues for Copernicus/SRTM DEM elevation enrichment, browser Tesseract.js (`eng+nep`) OCR adapter wiring, and EXIF PII stripping.
+Phase 2a adds a static, zero-backend browser application under `web/` built with Vite 8 and MapLibre GL JS v6 (importing `src/` directly with zero runtime dependencies added to the core library):
+
+- **Live URL (after enabling GitHub Pages → Actions):** `https://nepalcanreport977.github.io/nepal-ropeway-cable-obstacles/`
+- **3-Mode Responsive Layout (`Auto` · `Phone` · `Tablet` · `Laptop`):** Auto-adapts to phones (`≤639 px`, `Full Map` / `Split View` / `Form & List` switcher, 44 px touch targets, 16 px iOS-safe inputs, auto-fullscreen map while tapping Anchor A/B), tablets/iPads (`640–899 px` portrait 2-column card grid; `900–1099 px` balanced 52/48 landscape split), and laptops (`≥1100 px` wide map + docked sidebar).
+- **Tab 1 — Obstacle Map & Field Intake:** Satellite/OSM switcher, live 300 m × 150 m corridor preview, one-bank GPS lock + opposite-ridge satellite tap, live in-app camera capture with bottom pixel-stamped coordinates (Nepal Time `UTC+05:45`, device EXIF stripped, SHA-256 hashed), offline `IndexedDB` queue, real-time spatial duplicate blocking/warnings, two-key removal simulator, and one-click in-browser exports (ForeFlight `.zip` Content Pack, KML, CSV, SkyDemon GPX, GeoJSON, and JSON import/export).
+- **Tab 2 — Engineering Audit Sandbox (planned Phase 2b):** Interactive sliders wired live into `src/physics.ts` and `src/figures.ts`.
+
+Run the web app locally:
+
+```bash
+npm install
+npm run typecheck:web
+npm run dev
+npm run build:web
+```
 
 ## Safety notice
 
