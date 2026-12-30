@@ -96,3 +96,71 @@ describe("Phase 2b parameterized engineering figures & dual-bank draft state", (
     expect(parseDraftState("{broken json")).toBeNull();
   });
 });
+
+
+import {
+  computeHelicopterPassState,
+  describeFogVisibility,
+  describeMarkerPlainRow,
+  describeTowerStrain,
+  describeWeightAnalogy,
+  describeWindStrength
+} from "../web/sandbox-helpers.js";
+
+describe("Phase 2b animated gorge physics & plain-English table helpers", () => {
+  it("classifies wind strength, fog opacity, weight analogies, and tower strain cleanly", () => {
+    expect(describeWindStrength(0).level).toBe("calm");
+    expect(describeWindStrength(10).level).toBe("moderate");
+    expect(describeWindStrength(18).level).toBe("strong");
+    expect(describeWindStrength(25)).toMatchObject({ kmh: 90, level: "severe" });
+
+    const denseFog = describeFogVisibility(60);
+    const lightFog = describeFogVisibility(240);
+    expect(denseFog.level).toBe("dense");
+    expect(lightFog.level).toBe("light");
+    expect(denseFog.opacity).toBeGreaterThan(lightFog.opacity);
+
+    expect(describeTowerStrain(80.7).severity).toBe("high");
+    expect(describeTowerStrain(42).severity).toBe("moderate");
+    expect(describeTowerStrain(35.8).severity).toBe("low");
+
+    expect(describeWeightAnalogy(21)).toContain("suitcase");
+    expect(describeWeightAnalogy(288)).toContain("4 adults");
+
+    const suite = evaluateMarkerCableSuite();
+    const steelPlain = describeMarkerPlainRow(suite.entries[0]!, 0);
+    const spinnerPlain = describeMarkerPlainRow(suite.entries[3]!, 3);
+    expect(steelPlain.strain.severity).toBe("high");
+    expect(spinnerPlain.isSpinner).toBe(true);
+    expect(spinnerPlain.strain.severity).toBe("low");
+  });
+
+  it("computes safe EFB climb versus fog strike danger zone along helicopter pass", () => {
+    const efbClimb = computeHelicopterPassState(0.55, {
+      mode: "efb",
+      speedKnots: 100,
+      fogDistanceM: 100,
+      efbAlertDistanceM: 800
+    });
+    expect(efbClimb.alertState).toBe("safe_clearance");
+    expect(efbClimb.yNorm).toBeLessThan(0.25);
+
+    const fogStrike = computeHelicopterPassState(0.50, {
+      mode: "visual",
+      speedKnots: 100,
+      fogDistanceM: 100,
+      efbAlertDistanceM: 800
+    });
+    expect(fogStrike.alertState).toBe("fog_danger");
+    expect(fogStrike.tFogSec).toBeCloseTo(1.94, 2);
+
+    const clearVisual = computeHelicopterPassState(0.50, {
+      mode: "visual",
+      speedKnots: 60,
+      fogDistanceM: 220,
+      efbAlertDistanceM: 800
+    });
+    expect(clearVisual.alertState).toBe("fog_caution");
+    expect(clearVisual.tFogSec).toBeGreaterThan(2.5);
+  });
+});

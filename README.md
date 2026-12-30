@@ -50,6 +50,8 @@ web/                     Phase 2a static MapLibre GL v6 app (field intake, stamp
   layout-mode.ts         3-tier Phone / Tablet / Laptop layout resolver
   draft-state.ts         Dual-bank capture_method resolver & localStorage draft persistence
   sandbox.ts             Phase 2b Engineering Audit Sandbox controller (live physics + SVGs)
+  sandbox-helpers.ts     Plain-English comparison descriptors, wind/fog & flight-pass models
+  gorge-animator.ts      60fps HTML5 Canvas Himalayan gorge animation (wind, fog, cables, H125)
 data/examples/
   sample-spans.json        Synthetic test records (excluded from exports by default)
 tests/                     Vitest suite (physics, validation, lifecycle, exports, security, dedup)

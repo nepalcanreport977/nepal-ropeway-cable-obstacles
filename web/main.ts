@@ -81,7 +81,7 @@ import {
   saveDraftToStorage,
   type DraftFormState
 } from "./draft-state.js";
-import { initAuditSandbox } from "./sandbox.js";
+import { initAuditSandbox, resizeSandboxStage, setSandboxVisibility } from "./sandbox.js";
 import { buildBrowserZipBytes } from "./zip-browser.js";
 
 // Tell MapLibre GL JS v6 where Vite emitted the self-hosted worker bundle
@@ -226,6 +226,7 @@ function setMobilePane(next: MobilePane): void {
     btn.classList.toggle("active", btn.dataset.mobilePane === next);
   });
   scheduleMapResize();
+  resizeSandboxStage();
 }
 
 function syncLayoutMode(): void {
@@ -754,9 +755,12 @@ function switchMainTab(tab: "map-intake" | "audit-sandbox"): void {
   });
   byId("panel-map-intake").classList.toggle("hidden", tab !== "map-intake");
   byId("panel-audit-sandbox").classList.toggle("hidden", tab !== "audit-sandbox");
+  setSandboxVisibility(tab === "audit-sandbox");
   syncLayoutMode();
   if (tab === "map-intake" && map) {
     window.setTimeout(scheduleMapResize, 50);
+  } else if (tab === "audit-sandbox") {
+    window.setTimeout(resizeSandboxStage, 60);
   }
 }
 
