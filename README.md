@@ -48,6 +48,8 @@ web/                     Phase 2a static MapLibre GL v6 app (field intake, stamp
   db.ts                  Offline-first IndexedDB storage queue (with memory fallback)
   zip-browser.ts         Zero-dependency browser PKZIP builder (ForeFlight Content Pack)
   layout-mode.ts         3-tier Phone / Tablet / Laptop layout resolver
+  draft-state.ts         Dual-bank capture_method resolver & localStorage draft persistence
+  sandbox.ts             Phase 2b Engineering Audit Sandbox controller (live physics + SVGs)
 data/examples/
   sample-spans.json        Synthetic test records (excluded from exports by default)
 tests/                     Vitest suite (physics, validation, lifecycle, exports, security, dedup)
@@ -80,14 +82,14 @@ npm run pack:foreflight
 
 Records marked `"synthetic": true` are excluded from exports unless `--include-synthetic` is passed explicitly.
 
-## Phase 2a — Interactive Web Map & Field Intake (GitHub Pages)
+## Phase 2 — Interactive Web App & Engineering Audit Sandbox (GitHub Pages)
 
 Phase 2a adds a static, zero-backend browser application under `web/` built with Vite 8 and MapLibre GL JS v6 (importing `src/` directly with zero runtime dependencies added to the core library):
 
 - **Live URL (after enabling GitHub Pages → Actions):** `https://nepalcanreport977.github.io/nepal-ropeway-cable-obstacles/`
 - **3-Mode Responsive Layout (`Auto` · `Phone` · `Tablet` · `Laptop`):** Auto-adapts to phones (`≤639 px`, `Full Map` / `Split View` / `Form & List` switcher, 44 px touch targets, 16 px iOS-safe inputs, auto-fullscreen map while tapping Anchor A/B), tablets/iPads (`640–899 px` portrait 2-column card grid; `900–1099 px` balanced 52/48 landscape split), and laptops (`≥1100 px` wide map + docked sidebar).
-- **Tab 1 — Obstacle Map & Field Intake:** Satellite/OSM switcher, live 300 m × 150 m corridor preview, one-bank GPS lock + opposite-ridge satellite tap, live in-app camera capture with bottom pixel-stamped coordinates (Nepal Time `UTC+05:45`, device EXIF stripped, SHA-256 hashed), offline `IndexedDB` queue, real-time spatial duplicate blocking/warnings, two-key removal simulator, and one-click in-browser exports (ForeFlight `.zip` Content Pack, KML, CSV, SkyDemon GPX, GeoJSON, and JSON import/export).
-- **Tab 2 — Engineering Audit Sandbox (planned Phase 2b):** Interactive sliders wired live into `src/physics.ts` and `src/figures.ts`.
+- **Tab 1 — Obstacle Map & Field Intake:** Satellite/OSM switcher, national-zoom midpoint markers + 300 m × 150 m corridors, symmetric Anchor A & Anchor B **Live GPS + Tap Map** controls (auto-tagging `dual_gps` vs. `one_bank_gps_sat_tap` with `localStorage` draft auto-save while crossing valleys), live in-app camera capture with bottom pixel-stamped coordinates (Nepal Time `UTC+05:45`, device EXIF stripped, SHA-256 hashed), offline `IndexedDB` queue, spatial duplicate blocking/warnings, inline two-key removal simulator, and zero-server EFB exports (ForeFlight `.zip` Content Pack, KML, CSV, SkyDemon GPX, GeoJSON, and JSON import/export).
+- **Tab 2 — Interactive Engineering Audit Sandbox (Phase 2b):** Live sliders (span length, altitude, wind gust, tower mast extension, helicopter groundspeed, fog visibility, EFB alert radius & buffers, steel haul-rope diameter, winter solar beacon PSH/autonomy), scenario presets + Dolakha baseline reset, live 4-configuration marker cable audit table, and all four live interactive SVG figures computed directly from `src/physics.ts` and `src/figures.ts` with one-click SVG downloads.
 
 Run the web app locally:
 

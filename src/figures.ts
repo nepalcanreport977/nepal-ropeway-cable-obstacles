@@ -3,7 +3,8 @@ import {
   closingTimeSeconds,
   compareRopeAgainstWsps,
   isaAtmosphere,
-  type MarkerCableInput
+  type MarkerCableInput,
+  type MarkerCableResult
 } from "./physics.js";
 import { escapeXmlStrict } from "./sanitize.js";
 
@@ -13,11 +14,48 @@ import { escapeXmlStrict } from "./sanitize.js";
  * canvas, Okabe-Ito colorblind-safe palette, accessible <title>/<desc>,
  * explicit SVG text presentation attributes for maximum renderer portability,
  * and strict XML escaping with zero external resources or scripts.
+ *
+ * Every renderer accepts optional parameters so Phase 2b's interactive browser
+ * sandbox can recompute live SVGs directly from src/physics.ts while zero-arg
+ * calls reproduce the audited Dolakha reference figures byte-for-byte.
  */
 
 export interface GeneratedFigure {
   filename: string;
   svg: string;
+}
+
+export interface FogVsEfbFigureOptions {
+  speedKnots?: number;
+  fogDistanceM?: number;
+  efbAlertDistanceM?: number;
+}
+
+export interface MarkerCableFigureOptions {
+  spanM?: number;
+  altitudeM?: number;
+  windSpeedMs?: number;
+  towerExtensionM?: number;
+  markerSpacingM?: number;
+}
+
+export interface WspsFigureOptions {
+  customRopeDiameterMm?: number;
+}
+
+export interface GorgeCrossSectionOptions {
+  horizontalBufferM?: number;
+  verticalBufferM?: number;
+  towerExtensionM?: number;
+  ropeDiameterMm?: number;
+}
+
+export interface MarkerCableSuiteEntry {
+  label: string;
+  shortLabel: [string, string];
+  color: string;
+  dash?: string;
+  result: MarkerCableResult;
 }
 
 const FONT = "Helvetica, Arial, DejaVu Sans, sans-serif";
@@ -39,6 +77,7 @@ const PALETTE = {
   vermilion: "#D55E00",
   vermilionText: "#B44600",
   crimson: "#991B1B",
+  purple: "#7E22CE",
   slate: "#4B5563"
 } as const;
 
@@ -71,6 +110,11 @@ function fmt(n: number, decimals = 2): string {
     throw new Error(`Non-finite SVG coordinate computed: ${n}`);
   }
   return Number(n.toFixed(decimals)).toString();
+}
+
+function niceAxisMax(rawMax: number, defaultMax: number, step: number): number {
+  if (rawMax <= defaultMax * 0.92) return defaultMax;
+  return Math.ceil((rawMax * 1.12) / step) * step;
 }
 
 function svgText(
@@ -111,7 +155,11 @@ ${body}
 /**
  * Figure 1: Detection Distance vs. Time to Impact (Fog vs. Cockpit EFB Alert).
  */
-export function renderFogVsEfbSvg(): string {
+export function renderFogVsEfbSvg(opts: FogVsEfbFigureOptions = {}): string {
+  const speedKt = Math.max(40, Math.min(180, Math.round(opts.speedKnots ?? 100)));
+  const fogD = Math.max(25, Math.min(350, Math.round(opts.fogDistanceM ?? 100)));
+  const efbD = Math.max(300, Math.min(1500, Math.round(opts.efbAlertDistanceM ?? 800)));
+
   const W = 880;
   const H = 485;
   const x0 = 72;
@@ -121,8 +169,12 @@ export function renderFogVsEfbSvg(): string {
   const plotW = x1 - x0;
   const plotH = y1 - y0;
 
-  const dMax = 1000;
-  const tMax = 35;
+  const dMax = Math.max(1000, Math.ceil(efbD / 100) * 100);
+  const maxSlowT = closingTimeSeconds(dMax, 60);
+  const tMax = niceAxisMax(maxSlowT, 35, 5);
+  const tStep = tMax <= 40 ? 5 : 10;
+  const dStep = dMax <= 1000 ? 100 : 200;
+
   const sx = (d: number) => x0 + (d / dMax) * plotW;
   const sy = (t: number) => y1 - (t / tMax) * plotH;
 
@@ -134,7 +186,7 @@ export function renderFogVsEfbSvg(): string {
     svgText(
       24,
       49,
-      "Rotorcraft closing time t = d / v across valley fog visibility (50-150 m) versus cockpit EFB alert radii (800-1,000 m)",
+      `Rotorcraft closing time t = d / v across valley fog visibility (50-150 m) versus cockpit EFB alert radii (${efbD.toLocaleString("en-US")}-${dMax.toLocaleString("en-US")} m)`,
       "subtitle"
     )
   );
@@ -152,27 +204,29 @@ export function renderFogVsEfbSvg(): string {
   parts.push(svgText(sx(100), y0 + 16, "Valley fog", "annoBold", { anchor: "middle", fill: "#4b5563" }));
   parts.push(svgText(sx(100), y0 + 30, "(50-150 m)", "footnote", { anchor: "middle" }));
 
+  const efbBandEnd = Math.min(dMax, Math.max(efbD + 150, 1000));
   parts.push(
-    `  <rect x="${fmt(sx(800))}" y="${y0}" width="${fmt(sx(1000) - sx(800))}" height="${plotH}" fill="#ecfdf5" />`
+    `  <rect x="${fmt(sx(efbD))}" y="${y0}" width="${fmt(Math.max(20, sx(efbBandEnd) - sx(efbD)))}" height="${plotH}" fill="#ecfdf5" />`
   );
   parts.push(
-    `  <line x1="${fmt(sx(800))}" y1="${y0}" x2="${fmt(sx(800))}" y2="${y1}" stroke="${PALETTE.green}" stroke-dasharray="4,3" stroke-width="1" />`
+    `  <line x1="${fmt(sx(efbD))}" y1="${y0}" x2="${fmt(sx(efbD))}" y2="${y1}" stroke="${PALETTE.green}" stroke-dasharray="4,3" stroke-width="1" />`
   );
+  const efbLabelX = Math.min(x1 - 54, sx((efbD + efbBandEnd) / 2));
   parts.push(
-    svgText(sx(885), y0 + 16, "EFB alert radius", "annoBold", {
+    svgText(efbLabelX, y0 + 16, "EFB alert radius", "annoBold", {
       anchor: "middle",
       fill: PALETTE.darkGreen
     })
   );
   parts.push(
-    svgText(sx(885), y0 + 30, "(800-1,000 m)", "footnote", {
+    svgText(efbLabelX, y0 + 30, `(${efbD.toLocaleString("en-US")}-${efbBandEnd.toLocaleString("en-US")} m)`, "footnote", {
       anchor: "middle",
       fill: PALETTE.darkGreen
     })
   );
 
   // Gridlines & ticks
-  for (let t = 0; t <= tMax; t += 5) {
+  for (let t = 0; t <= tMax; t += tStep) {
     const yy = sy(t);
     if (t > 0) {
       parts.push(
@@ -184,7 +238,7 @@ export function renderFogVsEfbSvg(): string {
     );
     parts.push(svgText(x0 - 9, yy + 3.5, String(t), "tick", { anchor: "end" }));
   }
-  for (let d = 0; d <= dMax; d += 100) {
+  for (let d = 0; d <= dMax; d += dStep) {
     const xx = sx(d);
     if (d > 0) {
       parts.push(
@@ -207,7 +261,7 @@ export function renderFogVsEfbSvg(): string {
     `  <line x1="${x0}" y1="${fmt(yBandTop)}" x2="${x1}" y2="${fmt(yBandTop)}" stroke="${PALETTE.vermilion}" stroke-width="1" stroke-dasharray="3,2" />`
   );
   parts.push(
-    svgText(sx(560), yBandTop - 5, "Pilot recognition + rotor thrust latency (1.5-2.5 s)", "annoBold", {
+    svgText(sx(dMax * 0.56), yBandTop - 5, "Pilot recognition + rotor thrust latency (1.5-2.5 s)", "annoBold", {
       anchor: "middle",
       fill: PALETTE.vermilionText
     })
@@ -225,7 +279,7 @@ export function renderFogVsEfbSvg(): string {
     const tEnd = closingTimeSeconds(dMax, c.kt);
     const dashAttr = c.dash ? ` stroke-dasharray="${c.dash}"` : "";
     parts.push(
-      `  <line x1="${fmt(sx(0))}" y1="${fmt(sy(0))}" x2="${fmt(sx(dMax))}" y2="${fmt(sy(tEnd))}" stroke="${c.color}" stroke-width="2.4"${dashAttr} />`
+      `  <line x1="${fmt(sx(0))}" y1="${fmt(sy(0))}" x2="${fmt(sx(dMax))}" y2="${fmt(sy(tEnd))}" stroke="${c.color}" stroke-width="${c.kt === speedKt ? "3.1" : "2.4"}"${dashAttr} />`
     );
     parts.push(
       svgText(x1 + 10, sy(tEnd) + 4, `${c.label} (${tEnd.toFixed(1)} s)`, "annoBold", {
@@ -234,49 +288,82 @@ export function renderFogVsEfbSvg(): string {
     );
   }
 
-  // Callout 1: upper-left open sky, leader connected cleanly to box bottom edge
-  const tFog100 = closingTimeSeconds(100, 100);
-  const tEfb800 = closingTimeSeconds(800, 100);
-  const box1X = sx(185);
-  const box1Y = sy(28.8);
-  const box1W = 220;
+  // Highlight custom speed line if user chose a non-preset groundspeed
+  if (!curves.some((c) => c.kt === speedKt)) {
+    const tEndCustom = closingTimeSeconds(dMax, speedKt);
+    parts.push(
+      `  <line x1="${fmt(sx(0))}" y1="${fmt(sy(0))}" x2="${fmt(sx(dMax))}" y2="${fmt(sy(tEndCustom))}" stroke="${PALETTE.purple}" stroke-width="2.8" stroke-dasharray="4,2" />`
+    );
+    parts.push(
+      svgText(x1 + 10, Math.max(y0 + 12, sy(tEndCustom) + 4), `${speedKt} kt* (${tEndCustom.toFixed(1)} s)`, "annoBold", {
+        fill: PALETTE.purple
+      })
+    );
+  }
+
+  // Callout 1: Fog closing time
+  const tFog = closingTimeSeconds(fogD, speedKt);
+  const tEfb = closingTimeSeconds(efbD, speedKt);
+  const fogUnrecoverable = tFog <= 2.5;
+  const fogColor = fogUnrecoverable ? PALETTE.vermilion : PALETTE.amber;
+  const fogTextColor = fogUnrecoverable ? PALETTE.vermilionText : PALETTE.amberText;
+
+  const box1X = sx(dMax * 0.185);
+  const box1Y = y0 + 22;
+  const box1W = 236;
   const box1H = 38;
   parts.push(
-    `  <line x1="${fmt(sx(100))}" y1="${fmt(sy(tFog100) - 5)}" x2="${fmt(box1X + 42)}" y2="${fmt(box1Y + box1H)}" stroke="${PALETTE.vermilion}" stroke-width="1.2" stroke-dasharray="3,2" />`
+    `  <line x1="${fmt(sx(fogD))}" y1="${fmt(sy(tFog) - 5)}" x2="${fmt(box1X + 42)}" y2="${fmt(box1Y + box1H)}" stroke="${fogColor}" stroke-width="1.2" stroke-dasharray="3,2" />`
   );
   parts.push(
-    `  <circle cx="${fmt(sx(100))}" cy="${fmt(sy(tFog100))}" r="4.5" fill="${PALETTE.vermilion}" stroke="#ffffff" stroke-width="1.5" />`
+    `  <circle cx="${fmt(sx(fogD))}" cy="${fmt(sy(tFog))}" r="4.5" fill="${fogColor}" stroke="#ffffff" stroke-width="1.5" />`
   );
   parts.push(
-    `  <rect x="${fmt(box1X)}" y="${fmt(box1Y)}" width="${box1W}" height="${box1H}" rx="3" fill="#ffffff" stroke="${PALETTE.vermilion}" stroke-width="1.1" />`
+    `  <rect x="${fmt(box1X)}" y="${fmt(box1Y)}" width="${box1W}" height="${box1H}" rx="3" fill="#ffffff" stroke="${fogColor}" stroke-width="1.1" />`
   );
   parts.push(
-    svgText(box1X + 10, box1Y + 15, `100 kt in 100 m fog: ${tFog100.toFixed(2)} s`, "annoBold", {
-      fill: PALETTE.vermilionText
+    svgText(box1X + 10, box1Y + 15, `${speedKt} kt in ${fogD} m fog: ${tFog.toFixed(2)} s`, "annoBold", {
+      fill: fogTextColor
     })
   );
-  parts.push(svgText(box1X + 10, box1Y + 29, "Inside reaction window (unrecoverable)", "footnote"));
+  parts.push(
+    svgText(
+      box1X + 10,
+      box1Y + 29,
+      fogUnrecoverable
+        ? "Inside reaction window (unrecoverable)"
+        : "Marginal visual window (tight climb)",
+      "footnote"
+    )
+  );
 
-  // Callout 2: lower-right open area below 135 kt curve, fully inside plot x1
-  const box2X = sx(615);
-  const box2Y = sy(8.6);
-  const box2W = 224;
+  // Callout 2: EFB alert closing time
+  const box2X = Math.min(x1 - 234, Math.max(x0 + 180, sx(efbD) - 125));
+  const box2Y = y1 - 80;
+  const box2W = 230;
   const box2H = 38;
   parts.push(
-    `  <line x1="${fmt(sx(800))}" y1="${fmt(sy(tEfb800) + 5)}" x2="${fmt(box2X + 130)}" y2="${fmt(box2Y)}" stroke="${PALETTE.blue}" stroke-width="1.2" stroke-dasharray="3,2" />`
+    `  <line x1="${fmt(sx(efbD))}" y1="${fmt(sy(tEfb) + 5)}" x2="${fmt(box2X + 120)}" y2="${fmt(box2Y)}" stroke="${PALETTE.blue}" stroke-width="1.2" stroke-dasharray="3,2" />`
   );
   parts.push(
-    `  <circle cx="${fmt(sx(800))}" cy="${fmt(sy(tEfb800))}" r="4.5" fill="${PALETTE.blue}" stroke="#ffffff" stroke-width="1.5" />`
+    `  <circle cx="${fmt(sx(efbD))}" cy="${fmt(sy(tEfb))}" r="4.5" fill="${PALETTE.blue}" stroke="#ffffff" stroke-width="1.5" />`
   );
   parts.push(
     `  <rect x="${fmt(box2X)}" y="${fmt(box2Y)}" width="${box2W}" height="${box2H}" rx="3" fill="#ffffff" stroke="${PALETTE.blue}" stroke-width="1.1" />`
   );
   parts.push(
-    svgText(box2X + 10, box2Y + 15, `100 kt at 800 m EFB: ${tEfb800.toFixed(2)} s`, "annoBold", {
+    svgText(box2X + 10, box2Y + 15, `${speedKt} kt at ${efbD} m EFB: ${tEfb.toFixed(2)} s`, "annoBold", {
       fill: PALETTE.blueText
     })
   );
-  parts.push(svgText(box2X + 10, box2Y + 29, "Adequate time for climb or turn-back", "footnote"));
+  parts.push(
+    svgText(
+      box2X + 10,
+      box2Y + 29,
+      tEfb >= 10 ? "Adequate time for climb or turn-back" : "Short alert radius; increase EFB range",
+      "footnote"
+    )
+  );
 
   // Axes & labels
   parts.push(
@@ -293,7 +380,7 @@ export function renderFogVsEfbSvg(): string {
     svgText(
       24,
       H - 14,
-      "Source: src/physics.ts (closingTimeSeconds). At 80-100 kt in 50-100 m fog, closing time is 0.97-2.43 s; at 800-1,000 m EFB alert, 15.55-24.30 s.",
+      `Source: src/physics.ts (closingTimeSeconds). Selected ${speedKt} kt: ${tFog.toFixed(2)} s in ${fogD} m fog vs. ${tEfb.toFixed(2)} s at ${efbD} m EFB alert.`,
       "footnote"
     )
   );
@@ -303,7 +390,7 @@ export function renderFogVsEfbSvg(): string {
     H,
     "fig1",
     "Detection Distance vs. Time to Impact in Himalayan Valley Corridors",
-    "Chart comparing rotorcraft closing time at 60, 80, 100, and 135 knots against fog visibility (50 to 150 m), cockpit EFB alert radius (800 to 1000 m), and the 1.5 to 2.5 second pilot reaction latency band.",
+    "Chart comparing rotorcraft closing time at 60, 80, 100, and 135 knots against fog visibility, cockpit EFB alert radius, and the 1.5 to 2.5 second pilot reaction latency band.",
     parts.join("\n")
   );
 }
@@ -319,7 +406,7 @@ const MARKER_CONFIGS: Array<
   }
 > = [
   {
-    label: "10 mm steel + 16 spheres (H0=14 kN)",
+    label: "10 mm steel + spheres (H0=14 kN)",
     shortLabel: ["10mm Steel", "+ Spheres"],
     ropeMassKgPerM: 0.4,
     ropeDiameterM: 0.01,
@@ -332,7 +419,7 @@ const MARKER_CONFIGS: Array<
     color: PALETTE.slate
   },
   {
-    label: "10 mm UHMWPE + 16 spheres (H0=14 kN)",
+    label: "10 mm UHMWPE + spheres (H0=14 kN)",
     shortLabel: ["10mm UHMWPE", "+ Spheres"],
     ropeMassKgPerM: 0.061,
     ropeDiameterM: 0.01,
@@ -346,7 +433,7 @@ const MARKER_CONFIGS: Array<
     dash: "6,4"
   },
   {
-    label: "6 mm UHMWPE + 16 spheres (H0=6 kN)",
+    label: "6 mm UHMWPE + spheres (H0=6 kN)",
     shortLabel: ["6mm UHMWPE", "+ Spheres"],
     ropeMassKgPerM: 0.023,
     ropeDiameterM: 0.006,
@@ -359,7 +446,7 @@ const MARKER_CONFIGS: Array<
     color: PALETTE.amber
   },
   {
-    label: "6 mm UHMWPE + 16 spinners (H0=6 kN)",
+    label: "6 mm UHMWPE + spinners (H0=6 kN)",
     shortLabel: ["6mm UHMWPE", "+ Spinners"],
     ropeMassKgPerM: 0.023,
     ropeDiameterM: 0.006,
@@ -373,13 +460,72 @@ const MARKER_CONFIGS: Array<
   }
 ];
 
+export function computeMarkerCountForSpan(spanM: number, markerSpacingM = 30): {
+  bays: number;
+  markerCount: number;
+  actualSpacingM: number;
+} {
+  const safeSpan = Math.max(50, spanM);
+  const safeSpacing = Math.max(15, markerSpacingM);
+  const bays = Math.max(2, Math.ceil(safeSpan / safeSpacing));
+  return {
+    bays,
+    markerCount: bays - 1,
+    actualSpacingM: safeSpan / bays
+  };
+}
+
+export function evaluateMarkerCableSuite(opts: MarkerCableFigureOptions = {}): {
+  spanM: number;
+  altitudeM: number;
+  windSpeedMs: number;
+  towerExtensionM: number;
+  markerCount: number;
+  actualSpacingM: number;
+  entries: MarkerCableSuiteEntry[];
+} {
+  const spanM = Math.max(100, Math.min(1500, Math.round(opts.spanM ?? 500)));
+  const altitudeM = Math.max(100, Math.min(5500, Math.round(opts.altitudeM ?? 2200)));
+  const windSpeedMs = Math.max(0, Math.min(45, Math.round(opts.windSpeedMs ?? 25)));
+  const towerExtensionM = Math.max(1, Math.min(15, Number((opts.towerExtensionM ?? 5).toFixed(1))));
+  const { markerCount, actualSpacingM } = computeMarkerCountForSpan(spanM, opts.markerSpacingM ?? 30);
+
+  const entries: MarkerCableSuiteEntry[] = MARKER_CONFIGS.map((cfg) => ({
+    label: cfg.label,
+    shortLabel: cfg.shortLabel,
+    color: cfg.color,
+    dash: cfg.dash,
+    result: analyzeMarkerCable({
+      ...cfg,
+      spanM,
+      altitudeM,
+      markerCount,
+      windSpeedMs,
+      towerExtensionM
+    })
+  }));
+
+  return {
+    spanM,
+    altitudeM,
+    windSpeedMs,
+    towerExtensionM,
+    markerCount,
+    actualSpacingM,
+    entries
+  };
+}
+
 /**
  * Figure 2: 2-Panel Secondary Marker Cable Mechanics (Wind Blowout & Tower Moment).
  */
-export function renderMarkerCableMechanicsSvg(): string {
+export function renderMarkerCableMechanicsSvg(opts: MarkerCableFigureOptions = {}): string {
+  const suite = evaluateMarkerCableSuite(opts);
+  const { spanM, altitudeM, windSpeedMs, towerExtensionM, markerCount, actualSpacingM, entries } = suite;
+  const atm = isaAtmosphere(altitudeM);
+
   const W = 960;
   const H = 515;
-  const atm = isaAtmosphere(2200);
   const parts: string[] = [];
 
   parts.push(
@@ -389,7 +535,7 @@ export function renderMarkerCableMechanicsSvg(): string {
     svgText(
       24,
       49,
-      `500 m gorge span at 2,200 m MSL (ISA ρ = ${atm.densityKgM3.toFixed(4)} kg/m³), 16 markers (29.41 m spacing), Δh = 5 m tower extension`,
+      `${spanM} m gorge span at ${altitudeM.toLocaleString("en-US")} m MSL (ISA ρ = ${atm.densityKgM3.toFixed(4)} kg/m³), ${markerCount} markers (${actualSpacingM.toFixed(2)} m spacing), Δh = ${towerExtensionM} m tower extension`,
       "subtitle"
     )
   );
@@ -401,14 +547,38 @@ export function renderMarkerCableMechanicsSvg(): string {
   const ay1 = 382;
   const aW = ax1 - ax0;
   const aH = ay1 - ay0;
-  const vMax = 30;
-  const swingMax = 20;
+  const vMax = Math.max(30, Math.ceil(windSpeedMs / 5) * 5);
+
+  const windSteps: number[] = [];
+  for (let v = 0; v <= vMax; v += 2) windSteps.push(v);
+  if (!windSteps.includes(windSpeedMs)) windSteps.push(windSpeedMs);
+  if (!windSteps.includes(vMax)) windSteps.push(vMax);
+  windSteps.sort((a, b) => a - b);
+
+  const allSeries = MARKER_CONFIGS.map((cfg) =>
+    windSteps.map((v) => {
+      const res = analyzeMarkerCable({
+        ...cfg,
+        spanM,
+        altitudeM,
+        markerCount,
+        windSpeedMs: v,
+        towerExtensionM
+      });
+      return { v, swing: res.gustLateralSwingM };
+    })
+  );
+
+  const peakSwing = Math.max(...allSeries.flatMap((s) => s.map((p) => p.swing)));
+  const swingStep = peakSwing <= 20 ? 4 : peakSwing <= 45 ? 10 : 20;
+  const swingMax = niceAxisMax(peakSwing, 20, swingStep);
+
   const sax = (v: number) => ax0 + (v / vMax) * aW;
   const say = (s: number) => ay1 - (s / swingMax) * aH;
 
   parts.push(svgText(ax0, ay0 - 12, "(a) Mid-Span Lateral Wind Swing vs. Crosswind Speed", "panel"));
 
-  for (let s = 0; s <= swingMax; s += 4) {
+  for (let s = 0; s <= swingMax; s += swingStep) {
     const yy = say(s);
     if (s > 0) {
       parts.push(
@@ -420,7 +590,8 @@ export function renderMarkerCableMechanicsSvg(): string {
     );
     parts.push(svgText(ax0 - 8, yy + 3.5, String(s), "tick", { anchor: "end" }));
   }
-  for (let v = 0; v <= vMax; v += 5) {
+  const vTickStep = vMax <= 35 ? 5 : 10;
+  for (let v = 0; v <= vMax; v += vTickStep) {
     const xx = sax(v);
     if (v > 0) {
       parts.push(
@@ -434,51 +605,32 @@ export function renderMarkerCableMechanicsSvg(): string {
   }
 
   parts.push(
-    `  <line x1="${fmt(sax(25))}" y1="${ay0}" x2="${fmt(sax(25))}" y2="${ay1}" stroke="${PALETTE.vermilion}" stroke-dasharray="4,3" stroke-width="1.2" />`
+    `  <line x1="${fmt(sax(windSpeedMs))}" y1="${ay0}" x2="${fmt(sax(windSpeedMs))}" y2="${ay1}" stroke="${PALETTE.vermilion}" stroke-dasharray="4,3" stroke-width="1.2" />`
   );
   parts.push(
-    svgText(sax(25) - 5, ay0 + 14, "25 m/s gust", "annoBold", {
-      anchor: "end",
-      fill: PALETTE.vermilionText
-    })
+    svgText(
+      windSpeedMs >= vMax * 0.35 ? sax(windSpeedMs) - 5 : sax(windSpeedMs) + 5,
+      ay0 + 14,
+      `${windSpeedMs} m/s gust`,
+      "annoBold",
+      {
+        anchor: windSpeedMs >= vMax * 0.35 ? "end" : "start",
+        fill: PALETTE.vermilionText
+      }
+    )
   );
 
-  const windSteps = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 25, 26, 28, 30];
-  const results25 = MARKER_CONFIGS.map((cfg) =>
-    analyzeMarkerCable({
-      ...cfg,
-      spanM: 500,
-      altitudeM: 2200,
-      markerCount: 16,
-      windSpeedMs: 25,
-      towerExtensionM: 5
-    })
-  );
-
-  for (const cfg of MARKER_CONFIGS) {
-    const pts = windSteps
-      .map((v) => {
-        const res = analyzeMarkerCable({
-          ...cfg,
-          spanM: 500,
-          altitudeM: 2200,
-          markerCount: 16,
-          windSpeedMs: v,
-          towerExtensionM: 5
-        });
-        return `${fmt(sax(v))},${fmt(say(res.gustLateralSwingM))}`;
-      })
-      .join(" ");
+  MARKER_CONFIGS.forEach((cfg, idx) => {
+    const pts = allSeries[idx]!.map((p) => `${fmt(sax(p.v))},${fmt(say(p.swing))}`).join(" ");
     const dashAttr = cfg.dash ? ` stroke-dasharray="${cfg.dash}"` : "";
     parts.push(
       `  <polyline points="${pts}" fill="none" stroke="${cfg.color}" stroke-width="2.2"${dashAttr} />`
     );
-  }
+  });
 
-  results25.forEach((res, idx) => {
-    const cfg = MARKER_CONFIGS[idx]!;
+  entries.forEach((entry) => {
     parts.push(
-      `  <circle cx="${fmt(sax(25))}" cy="${fmt(say(res.gustLateralSwingM))}" r="3.6" fill="${cfg.color}" stroke="#ffffff" stroke-width="1.2" />`
+      `  <circle cx="${fmt(sax(windSpeedMs))}" cy="${fmt(say(entry.result.gustLateralSwingM))}" r="3.6" fill="${entry.color}" stroke="#ffffff" stroke-width="1.2" />`
     );
   });
 
@@ -516,12 +668,14 @@ export function renderMarkerCableMechanicsSvg(): string {
   const by1 = 382;
   const bW = bx1 - bx0;
   const bH = by1 - by0;
-  const mMax = 100;
+  const peakMoment = Math.max(...entries.map((e) => Math.max(e.result.stillTowerMomentKNm, e.result.gustTowerMomentKNm)));
+  const mStep = peakMoment <= 120 ? 20 : peakMoment <= 260 ? 50 : 100;
+  const mMax = niceAxisMax(peakMoment, 100, mStep);
   const sby = (m: number) => by1 - (m / mMax) * bH;
 
-  parts.push(svgText(bx0, by0 - 12, "(b) Added Tower Overturning Moment (Δh = 5 m)", "panel"));
+  parts.push(svgText(bx0, by0 - 12, `(b) Added Tower Overturning Moment (Δh = ${towerExtensionM} m)`, "panel"));
 
-  for (let m = 0; m <= mMax; m += 20) {
+  for (let m = 0; m <= mMax; m += mStep) {
     const yy = sby(m);
     if (m > 0) {
       parts.push(
@@ -534,7 +688,6 @@ export function renderMarkerCableMechanicsSvg(): string {
     parts.push(svgText(bx0 - 8, yy + 3.5, String(m), "tick", { anchor: "end" }));
   }
 
-  // Panel (b) legend in open upper-right above lower UHMWPE bars
   parts.push(
     `  <rect x="${bx1 - 196}" y="${by0 + 6}" width="190" height="24" rx="3" fill="#ffffff" stroke="${PALETTE.border}" stroke-width="1" />`
   );
@@ -545,14 +698,13 @@ export function renderMarkerCableMechanicsSvg(): string {
   parts.push(
     `  <rect x="${bx1 - 116}" y="${by0 + 13}" width="12" height="10" fill="${PALETTE.vermilion}" />`
   );
-  parts.push(svgText(bx1 - 100, by0 + 22, "25 m/s gust", "footnote", { fill: PALETTE.ink }));
+  parts.push(svgText(bx1 - 100, by0 + 22, `${windSpeedMs} m/s gust`, "footnote", { fill: PALETTE.ink }));
 
   const groupW = bW / 4;
   const barW = 30;
-  results25.forEach((res, idx) => {
-    const cfg = MARKER_CONFIGS[idx]!;
+  entries.forEach((entry, idx) => {
+    const res = entry.result;
     const cx = bx0 + groupW * (idx + 0.5);
-
     const hStill = by1 - sby(res.stillTowerMomentKNm);
     const hGust = by1 - sby(res.gustTowerMomentKNm);
 
@@ -575,14 +727,17 @@ export function renderMarkerCableMechanicsSvg(): string {
       })
     );
 
-    parts.push(svgText(cx, by1 + 15, cfg.shortLabel[0], "tick", { anchor: "middle" }));
-    parts.push(svgText(cx, by1 + 28, cfg.shortLabel[1], "tick", { anchor: "middle" }));
+    parts.push(svgText(cx, by1 + 15, entry.shortLabel[0], "tick", { anchor: "middle" }));
+    parts.push(svgText(cx, by1 + 28, entry.shortLabel[1], "tick", { anchor: "middle" }));
   });
 
   // Drag split callout box below Panel (b)
-  const steelRes = results25[0]!;
-  const cablePct = Math.round((steelRes.cableDragN / steelRes.totalWindDragN) * 100);
-  const spherePct = 100 - cablePct;
+  const steelRes = entries[0]!.result;
+  const hasDrag = steelRes.totalWindDragN > 0.1;
+  const cablePct = hasDrag ? Math.round((steelRes.cableDragN / steelRes.totalWindDragN) * 100) : 0;
+  const spherePct = hasDrag ? 100 - cablePct : 0;
+  const dragRatio = steelRes.markerDragN > 0.1 ? (steelRes.cableDragN / steelRes.markerDragN).toFixed(1) : "0.0";
+
   parts.push(
     `  <rect x="${bx0}" y="${by1 + 42}" width="${bW}" height="38" rx="3" fill="#f9fafb" stroke="${PALETTE.border}" stroke-width="1" />`
   );
@@ -590,7 +745,7 @@ export function renderMarkerCableMechanicsSvg(): string {
     svgText(
       bx0 + 10,
       by1 + 57,
-      `25 m/s drag split (10 mm steel, ${Math.round(steelRes.totalWindDragN).toLocaleString("en-US")} N total):`,
+      `${windSpeedMs} m/s drag split (10 mm steel, ${Math.round(steelRes.totalWindDragN).toLocaleString("en-US")} N total):`,
       "annoBold"
     )
   );
@@ -598,7 +753,9 @@ export function renderMarkerCableMechanicsSvg(): string {
     svgText(
       bx0 + 10,
       by1 + 72,
-      `Bare 500 m rope = ${Math.round(steelRes.cableDragN).toLocaleString("en-US")} N (${cablePct}%) vs. 16 spheres = ${Math.round(steelRes.markerDragN)} N (${spherePct}%) — 2.7× ratio.`,
+      hasDrag
+        ? `Bare ${spanM} m rope = ${Math.round(steelRes.cableDragN).toLocaleString("en-US")} N (${cablePct}%) vs. ${markerCount} spheres = ${Math.round(steelRes.markerDragN)} N (${spherePct}%) — ${dragRatio}× ratio.`
+        : "Still air (0 m/s crosswind): aerodynamic drag is 0 N; dead weight sag governs.",
       "footnote"
     )
   );
@@ -626,7 +783,7 @@ export function renderMarkerCableMechanicsSvg(): string {
     H,
     "fig2",
     "Secondary Overhead Marker Cable: Wind Blowout vs. Tower Overturning Moment",
-    "Two-panel engineering plot comparing mid-span lateral wind swing (0 to 30 m/s) and added 5 m tower overturning moments for 10 mm steel and 6 mm or 10 mm UHMWPE marker cables.",
+    `Two-panel engineering plot comparing mid-span lateral wind swing and added ${towerExtensionM} m tower overturning moments for 10 mm steel and 6 mm or 10 mm UHMWPE marker cables on a ${spanM} m span at ${altitudeM} m MSL.`,
     parts.join("\n")
   );
 }
@@ -634,7 +791,12 @@ export function renderMarkerCableMechanicsSvg(): string {
 /**
  * Figure 3: WSPS Qualification Limit vs. Material Ropeway Cable Strength.
  */
-export function renderWspsComparisonSvg(): string {
+export function renderWspsComparisonSvg(opts: WspsFigureOptions = {}): string {
+  const customDia =
+    typeof opts.customRopeDiameterMm === "number" && Number.isFinite(opts.customRopeDiameterMm)
+      ? Math.max(8, Math.min(32, Math.round(opts.customRopeDiameterMm)))
+      : undefined;
+
   const W = 780;
   const H = 455;
   const x0 = 80;
@@ -643,14 +805,19 @@ export function renderWspsComparisonSvg(): string {
   const y1 = 368;
   const plotW = x1 - x0;
   const plotH = y1 - y0;
-  const yMax = 450;
-  const sy = (kn: number) => y1 - (kn / yMax) * plotH;
 
   const c16 = compareRopeAgainstWsps(16);
   const c20 = compareRopeAgainstWsps(20);
   const c24 = compareRopeAgainstWsps(24);
 
-  const bars = [
+  const bars: Array<{
+    label1: string;
+    label2: string;
+    kn: number;
+    ratio: number;
+    color: string;
+    highlight?: boolean;
+  }> = [
     {
       label1: '3/8" (9.5 mm)',
       label2: "WSPS ref guy wire",
@@ -663,23 +830,43 @@ export function renderWspsComparisonSvg(): string {
       label2: "6×19 IWRC haul",
       kn: c16.estimatedMblKN,
       ratio: c16.mblRatioVsWsps,
-      color: PALETTE.amber
+      color: PALETTE.amber,
+      highlight: customDia === 16
     },
     {
       label1: "20 mm rope",
       label2: "6×19 IWRC haul",
       kn: c20.estimatedMblKN,
       ratio: c20.mblRatioVsWsps,
-      color: PALETTE.vermilion
+      color: PALETTE.vermilion,
+      highlight: customDia === 20
     },
     {
       label1: "24 mm rope",
       label2: "6×19 IWRC haul",
       kn: c24.estimatedMblKN,
       ratio: c24.mblRatioVsWsps,
-      color: PALETTE.crimson
+      color: PALETTE.crimson,
+      highlight: customDia === 24
     }
   ];
+
+  if (customDia !== undefined && customDia !== 16 && customDia !== 20 && customDia !== 24) {
+    const cCustom = compareRopeAgainstWsps(customDia);
+    bars.push({
+      label1: `${customDia} mm (custom)`,
+      label2: "Selected haul rope",
+      kn: cCustom.estimatedMblKN,
+      ratio: cCustom.mblRatioVsWsps,
+      color: PALETTE.purple,
+      highlight: true
+    });
+  }
+
+  const peakKn = Math.max(...bars.map((b) => b.kn));
+  const yStep = peakKn <= 450 ? 50 : 100;
+  const yMax = niceAxisMax(peakKn, 450, yStep);
+  const sy = (kn: number) => y1 - (kn / yMax) * plotH;
 
   const parts: string[] = [];
   parts.push(
@@ -694,7 +881,7 @@ export function renderWspsComparisonSvg(): string {
     )
   );
 
-  for (let kn = 0; kn <= yMax; kn += 50) {
+  for (let kn = 0; kn <= yMax; kn += yStep) {
     const yy = sy(kn);
     if (kn > 0) {
       parts.push(
@@ -713,14 +900,15 @@ export function renderWspsComparisonSvg(): string {
   );
 
   const slotW = plotW / bars.length;
-  const barW = 78;
+  const barW = bars.length === 5 ? 68 : 78;
 
   bars.forEach((b, idx) => {
     const cx = x0 + slotW * (idx + 0.5);
     const topY = sy(b.kn);
     const barH = y1 - topY;
+    const strokeAttr = b.highlight ? ` stroke="${PALETTE.ink}" stroke-width="2"` : "";
     parts.push(
-      `  <rect x="${fmt(cx - barW / 2)}" y="${fmt(topY)}" width="${barW}" height="${fmt(barH)}" fill="${b.color}" rx="2" />`
+      `  <rect x="${fmt(cx - barW / 2)}" y="${fmt(topY)}" width="${barW}" height="${fmt(barH)}" fill="${b.color}" rx="2"${strokeAttr} />`
     );
     parts.push(svgText(cx, topY - 17, `${b.kn.toFixed(1)} kN`, "annoBold", { anchor: "middle" }));
     parts.push(svgText(cx, topY - 4, `(${b.ratio.toFixed(2)}× WSPS)`, "footnote", { anchor: "middle" }));
@@ -774,7 +962,15 @@ export function renderWspsComparisonSvg(): string {
 /**
  * Figure 4: Valley Gorge Cross-Section Schematic (Marker Wire vs. 3D EFB Buffer).
  */
-export function renderGorgeCrossSectionSvg(): string {
+export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}): string {
+  const bufH = Math.max(100, Math.min(2000, Math.round(opts.horizontalBufferM ?? 300)));
+  const bufV = Math.max(50, Math.min(1000, Math.round(opts.verticalBufferM ?? 150)));
+  const mastM = Math.max(1, Math.min(15, Number((opts.towerExtensionM ?? 5).toFixed(1))));
+  const ropeText =
+    typeof opts.ropeDiameterMm === "number" && Number.isFinite(opts.ropeDiameterMm)
+      ? `${Math.round(opts.ropeDiameterMm)} mm`
+      : "16-24 mm";
+
   const W = 880;
   const H = 500;
   const parts: string[] = [];
@@ -791,7 +987,7 @@ export function renderGorgeCrossSectionSvg(): string {
     svgText(
       24,
       49,
-      'Schematic showing the "duck-under" hazard on raised marker wires versus conservative GPS/EFB obstacle clearance (+150 m V, ±300 m H)',
+      `Schematic showing the "duck-under" hazard on raised marker wires versus conservative GPS/EFB obstacle clearance (+${bufV} m V, ±${bufH} m H)`,
       "subtitle"
     )
   );
@@ -804,7 +1000,7 @@ export function renderGorgeCrossSectionSvg(): string {
     `  <rect x="${fx0}" y="${fy0}" width="${fx1 - fx0}" height="${fy1 - fy0}" fill="#f8fafc" stroke="${PALETTE.border}" stroke-width="1" />`
   );
 
-  // 3D EFB Safety Buffer Box (above highest anchor + 150 m)
+  // 3D EFB Safety Buffer Box (above highest anchor + bufV)
   const boxX0 = 132;
   const boxX1 = 748;
   const boxY0 = 122;
@@ -816,10 +1012,10 @@ export function renderGorgeCrossSectionSvg(): string {
     `  <line x1="${fx0}" y1="${boxY0}" x2="${fx1}" y2="${boxY0}" stroke="${PALETTE.blue}" stroke-width="1.4" stroke-dasharray="3,3" />`
   );
   parts.push(
-    `  <rect x="${fx0 + 10}" y="${boxY0 - 21}" width="310" height="18" rx="2" fill="#ffffff" fill-opacity="0.95" />`
+    `  <rect x="${fx0 + 10}" y="${boxY0 - 21}" width="318" height="18" rx="2" fill="#ffffff" fill-opacity="0.95" />`
   );
   parts.push(
-    svgText(fx0 + 16, boxY0 - 8, "EFB clearance ceiling = max(elev_A, elev_B) + 150 m", "annoBold", {
+    svgText(fx0 + 16, boxY0 - 8, `EFB clearance ceiling = max(elev_A, elev_B) + ${bufV} m`, "annoBold", {
       fill: PALETTE.blueText
     })
   );
@@ -859,7 +1055,7 @@ export function renderGorgeCrossSectionSvg(): string {
     `  <line x1="${bx}" y1="${bTopY}" x2="${bx}" y2="${bHubY}" stroke="${PALETTE.vermilion}" stroke-width="2.5" />`
   );
   parts.push(svgText(bx + 12, bBaseY + 18, "Anchor B", "annoBold"));
-  parts.push(svgText(bx + 12, bBaseY + 31, "(Satellite map tap)", "footnote"));
+  parts.push(svgText(bx + 12, bBaseY + 31, "(GPS or Sat tap)", "footnote"));
 
   // Load-bearing haul cable and upper marker cable
   parts.push(
@@ -888,18 +1084,17 @@ export function renderGorgeCrossSectionSvg(): string {
     );
   }
 
-  // Labels placed completely clear of both cables
   parts.push(
     svgText(
       405,
       192,
-      "Upper marker cable + 600 mm orange spheres (+5 m mast)",
+      `Upper marker cable + 600 mm orange spheres (+${mastM} m mast)`,
       "annoBold",
       { anchor: "middle", fill: PALETTE.vermilionText }
     )
   );
   parts.push(
-    svgText(466, 315, "Unmarked load-bearing steel haul rope (16-24 mm)", "annoBold", {
+    svgText(466, 315, `Unmarked load-bearing steel haul rope (${ropeText})`, "annoBold", {
       anchor: "middle",
       fill: PALETTE.ink
     })
@@ -914,10 +1109,9 @@ export function renderGorgeCrossSectionSvg(): string {
     <line x1="-7" y1="6" x2="8" y2="6" stroke="${color}" stroke-width="1.4" />
   </g>`;
 
-  // Helicopter 1: Safe EFB transit above +150 m ceiling
   parts.push(heliGlyph(440, 96, PALETTE.green));
   parts.push(
-    svgText(468, 93, "EFB-alerted transit above +150 m ceiling", "annoBold", {
+    svgText(468, 93, `EFB-alerted transit above +${bufV} m ceiling`, "annoBold", {
       fill: PALETTE.darkGreen
     })
   );
@@ -927,7 +1121,6 @@ export function renderGorgeCrossSectionSvg(): string {
     })
   );
 
-  // Helicopter 2: Duck-under hazard cleanly between upper and lower wires
   parts.push(heliGlyph(326, 260, PALETTE.crimson));
   parts.push(
     `  <line x1="340" y1="264" x2="394" y2="288" stroke="${PALETTE.crimson}" stroke-width="1.6" stroke-dasharray="3,2" />`
@@ -942,7 +1135,6 @@ export function renderGorgeCrossSectionSvg(): string {
   );
   parts.push(svgText(286, 354, "Descending below spheres enters unseen haul rope", "footnote"));
 
-  // Vertical buffer dimension line on right side
   const dimX = 716;
   parts.push(
     `  <line x1="${dimX}" y1="${boxY0 + 3}" x2="${dimX}" y2="${bBaseY - 3}" stroke="${PALETTE.blue}" stroke-width="1.4" />`
@@ -956,11 +1148,10 @@ export function renderGorgeCrossSectionSvg(): string {
   parts.push(
     `  <rect x="${dimX + 8}" y="150" width="112" height="44" rx="2" fill="#ffffff" fill-opacity="0.95" stroke="${PALETTE.blue}" stroke-width="0.9" />`
   );
-  parts.push(svgText(dimX + 14, 164, "+150 m Vertical", "annoBold", { fill: PALETTE.blueText }));
+  parts.push(svgText(dimX + 14, 164, `+${bufV} m Vertical`, "annoBold", { fill: PALETTE.blueText }));
   parts.push(svgText(dimX + 14, 177, "DEM + tower +", "footnote"));
   parts.push(svgText(dimX + 14, 189, "QNH + clearance", "footnote"));
 
-  // Horizontal buffer dimension bar
   const hDimY = 386;
   parts.push(
     `  <line x1="${boxX0}" y1="${hDimY}" x2="${boxX1}" y2="${hDimY}" stroke="${PALETTE.blue}" stroke-width="1.4" />`
@@ -975,13 +1166,12 @@ export function renderGorgeCrossSectionSvg(): string {
     `  <rect x="272" y="${hDimY - 10}" width="336" height="18" rx="2" fill="#ffffff" />`
   );
   parts.push(
-    svgText(440, hDimY + 3, "±300 m Horizontal EFB Corridor (multipath + tap + reaction)", "annoBold", {
+    svgText(440, hDimY + 3, `±${bufH} m Horizontal EFB Corridor (multipath + tap + reaction)`, "annoBold", {
       anchor: "middle",
       fill: PALETTE.blueText
     })
   );
 
-  // Bottom Legend Bar
   const ly = 450;
   parts.push(
     `  <line x1="36" y1="${ly}" x2="66" y2="${ly}" stroke="#1f2937" stroke-width="2.4" />`
@@ -1001,7 +1191,7 @@ export function renderGorgeCrossSectionSvg(): string {
     svgText(
       24,
       H - 12,
-      "Not to scale vertically. Buffer budget matches src/lifecycle.ts defaults (300 m horizontal, 150 m vertical) and docs/MITIGATION_ANALYSIS.md.",
+      `Not to scale vertically. Active buffer envelope: ±${bufH} m horizontal, +${bufV} m vertical (defaults: 300 m H / 150 m V).`,
       "footnote"
     )
   );
@@ -1011,7 +1201,7 @@ export function renderGorgeCrossSectionSvg(): string {
     H,
     "fig4",
     "Valley Gorge Cross-Section: Dual-Cable Marker Wire vs. 3D EFB Clearance Envelope",
-    "Schematic cross-section of a Himalayan valley gorge showing a sagging steel material ropeway, an overhead marker cable with spheres, the duck-under hazard, and the +150 m vertical by +/-300 m horizontal EFB buffer.",
+    `Schematic cross-section of a Himalayan valley gorge showing a sagging steel material ropeway, an overhead marker cable with spheres, the duck-under hazard, and the +${bufV} m vertical by +/-${bufH} m horizontal EFB buffer.`,
     parts.join("\n")
   );
 }

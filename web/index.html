@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- NRCO_CSP_META -->
-    <title>Nepal Ropeway &amp; Cable Obstacles — Phase 2a Field Intake</title>
+    <title>Nepal Ropeway &amp; Cable Obstacles — Field Intake &amp; Engineering Audit</title>
     <meta
       name="description"
       content="Open-source MapLibre GL obstacle viewer, one-bank GPS + opposite-ridge tap reporting prototype, pixel-stamped photo intake, and cockpit EFB exporter by Nepal Can Report."
@@ -43,7 +43,7 @@
       <div class="demo-banner" role="alert">
         <strong>SYNTHETIC DEMO — NOT FOR FLIGHT:</strong>
         <span class="demo-detail-full">
-          Phase 2a runs entirely in your browser (IndexedDB local storage). Records and role switches are
+          This web prototype runs entirely in your browser (IndexedDB local storage). Records and role switches are
           demonstration prototypes; production deployments require server-side Ed25519 attestation
           (see <code>SECURITY.md</code>).
         </span>
@@ -55,7 +55,7 @@
           Tab 1: <span class="hide-phone">Obstacle </span>Map &amp; <span class="hide-phone">Field </span>Intake
         </button>
         <button type="button" class="tab-btn" data-main-tab="audit-sandbox" id="tab-audit-sandbox">
-          Tab 2: <span class="hide-phone">Engineering </span>Audit Sandbox <span class="tab-tag">2b</span>
+          Tab 2: <span class="hide-phone">Engineering </span>Audit Sandbox
         </button>
       </nav>
 
@@ -169,37 +169,46 @@
             </div>
 
             <div class="card card-span-full">
-              <h2 class="card-title">3. Anchor A (Your Bank) &amp; Anchor B (Opposite Bank)</h2>
-              <p class="hint">
-                No compass bearings used (winches deflect phone magnetometers). Lock Anchor A with GPS, then tap the opposite tower on Satellite view.
-              </p>
-
-              <div class="anchor-actions">
-                <button type="button" id="btn-gps-a" class="btn btn-primary">Use Live GPS (A)</button>
-                <button type="button" id="btn-pick-a" class="btn btn-outline">Tap Map (A)</button>
-                <button type="button" id="btn-pick-b" class="btn btn-outline">Tap Opposite Bank (B)</button>
-                <button type="button" id="btn-clear-draft" class="btn btn-ghost">Clear</button>
+              <div class="row-between">
+                <h2 class="card-title">3. Anchor A &amp; Anchor B Coordinates</h2>
+                <button type="button" id="btn-clear-draft" class="btn btn-ghost btn-compact">Clear</button>
               </div>
+              <p class="hint">
+                Lock both banks with Live GPS (<code>dual_gps</code>) or lock your bank with GPS and tap the opposite tower on Satellite view. Draft auto-saves while you cross the valley.
+              </p>
               <div id="pick-mode-note" class="status-line hidden"></div>
 
               <div class="anchor-pair-grid">
                 <div class="anchor-block">
-                  <div class="anchor-heading">Anchor A — Starting Bank</div>
+                  <div class="anchor-header">
+                    <span class="anchor-heading">Anchor A — Bank 1</span>
+                    <div class="anchor-btn-pair">
+                      <button type="button" id="btn-gps-a" class="btn btn-primary btn-anchor">Live GPS</button>
+                      <button type="button" id="btn-pick-a" class="btn btn-outline btn-anchor">Tap Map</button>
+                    </div>
+                  </div>
                   <div class="grid-3">
                     <label class="field"><span>Lat</span><input id="a-lat" type="number" step="0.00001" inputmode="decimal" placeholder="28.34500" /></label>
                     <label class="field"><span>Lon</span><input id="a-lon" type="number" step="0.00001" inputmode="decimal" placeholder="83.92100" /></label>
                     <label class="field field-elev"><span>Elev (m)</span><input id="a-elev" type="number" step="1" inputmode="numeric" placeholder="1820" /></label>
                   </div>
-                  <div id="gps-a-status" class="hint">No live GPS lock captured yet.</div>
+                  <div id="gps-a-status" class="hint">No GPS fix or map pin yet.</div>
                 </div>
 
                 <div class="anchor-block">
-                  <div class="anchor-heading">Anchor B — Opposite Bank</div>
+                  <div class="anchor-header">
+                    <span class="anchor-heading">Anchor B — Bank 2</span>
+                    <div class="anchor-btn-pair">
+                      <button type="button" id="btn-gps-b" class="btn btn-primary btn-anchor">Live GPS</button>
+                      <button type="button" id="btn-pick-b" class="btn btn-outline btn-anchor">Tap Map</button>
+                    </div>
+                  </div>
                   <div class="grid-3">
                     <label class="field"><span>Lat</span><input id="b-lat" type="number" step="0.00001" inputmode="decimal" placeholder="28.34810" /></label>
                     <label class="field"><span>Lon</span><input id="b-lon" type="number" step="0.00001" inputmode="decimal" placeholder="83.92540" /></label>
                     <label class="field field-elev"><span>Elev (m)</span><input id="b-elev" type="number" step="1" inputmode="numeric" placeholder="1950" /></label>
                   </div>
+                  <div id="gps-b-status" class="hint">No GPS fix or map pin yet.</div>
                 </div>
               </div>
 
@@ -343,29 +352,180 @@
         </aside>
       </main>
 
-      <section id="panel-audit-sandbox" class="sandbox-placeholder hidden" aria-label="Engineering Audit Sandbox placeholder">
-        <div class="placeholder-card">
-          <span class="pill pill-amber">Coming Next — Phase 2b</span>
-          <h2>Interactive Engineering Audit Sandbox</h2>
-          <p>
-            Phase 2b wires live sliders (span length, altitude, wind speed, rotorcraft groundspeed,
-            fog visibility, and wire-rope diameter) directly into <code>src/physics.ts</code> and
-            <code>src/figures.ts</code> so policymakers, engineers, and journalists can stress-test
-            every assumption without leaving the browser—with a one-click reset back to the Dolakha
-            reference baseline.
-          </p>
-          <p>
-            Until Phase 2b ships, all four static audited engineering figures and the full calculation
-            tables remain available in the repository:
-          </p>
-          <a
-            class="btn btn-primary"
-            href="https://github.com/nepalcanreport977/nepal-ropeway-cable-obstacles/blob/main/docs/MITIGATION_ANALYSIS.md"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            View Audited Figures &amp; Analysis on GitHub
-          </a>
+      <section id="panel-audit-sandbox" class="sandbox-workspace hidden" aria-label="Interactive Engineering Audit Sandbox">
+        <aside class="sandbox-controls" aria-label="Engineering parameter controls">
+          <div class="card">
+            <div class="row-between">
+              <h2 class="card-title">Scenario Presets</h2>
+              <button type="button" id="btn-sb-reset" class="btn btn-ghost btn-compact">Reset Baseline</button>
+            </div>
+            <p class="hint">
+              Every chart and number recomputes live in your browser from <code>src/physics.ts</code> and <code>src/figures.ts</code>.
+            </p>
+            <div class="preset-row">
+              <button type="button" class="btn btn-outline btn-preset active" data-sb-preset="dolakha">Dolakha Baseline</button>
+              <button type="button" class="btn btn-outline btn-preset" data-sb-preset="khumbu">High-Alt Gorge</button>
+              <button type="button" class="btn btn-outline btn-preset" data-sb-preset="wide_valley">Wide River</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">1. Gorge &amp; Marker Cable</h2>
+            <label class="slider-field">
+              <div class="slider-head"><span>Span length (L)</span><strong id="sb-span-val">500 m</strong></div>
+              <input id="sb-span" type="range" min="100" max="1000" step="25" value="500" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Gorge altitude (MSL)</span><strong id="sb-alt-val">2,200 m</strong></div>
+              <input id="sb-alt" type="range" min="200" max="4500" step="100" value="2200" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Crosswind gust (V)</span><strong id="sb-wind-val">25 m/s</strong></div>
+              <input id="sb-wind" type="range" min="0" max="35" step="1" value="25" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Tower mast extension (Δh)</span><strong id="sb-mast-val">5 m</strong></div>
+              <input id="sb-mast" type="range" min="2" max="10" step="0.5" value="5" />
+            </label>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">2. Helicopter, Fog &amp; EFB</h2>
+            <label class="slider-field">
+              <div class="slider-head"><span>Helicopter groundspeed</span><strong id="sb-speed-val">100 kt</strong></div>
+              <input id="sb-speed" type="range" min="60" max="135" step="5" value="100" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Valley fog visibility</span><strong id="sb-fog-val">100 m</strong></div>
+              <input id="sb-fog" type="range" min="40" max="250" step="10" value="100" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>EFB cockpit alert radius</span><strong id="sb-efb-val">800 m</strong></div>
+              <input id="sb-efb" type="range" min="400" max="1200" step="50" value="800" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>EFB horizontal buffer</span><strong id="sb-buf-h-val">±300 m</strong></div>
+              <input id="sb-buf-h" type="range" min="100" max="600" step="25" value="300" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>EFB vertical buffer</span><strong id="sb-buf-v-val">+150 m</strong></div>
+              <input id="sb-buf-v" type="range" min="50" max="300" step="10" value="150" />
+            </label>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">3. Haul Rope &amp; Winter RF Beacon</h2>
+            <label class="slider-field">
+              <div class="slider-head"><span>Steel haul rope diameter</span><strong id="sb-rope-val">20 mm</strong></div>
+              <input id="sb-rope" type="range" min="10" max="28" step="2" value="20" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Winter Peak Sun Hours</span><strong id="sb-psh-val">2.0 h/day</strong></div>
+              <input id="sb-psh" type="range" min="1" max="5" step="0.2" value="2" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Cloudy/snowy autonomy</span><strong id="sb-days-val">7 days</strong></div>
+              <input id="sb-days" type="range" min="3" max="14" step="1" value="7" />
+            </label>
+          </div>
+        </aside>
+
+        <div class="sandbox-results" aria-label="Live audited calculations and engineering figures">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">ISA Air Density</div>
+              <div id="kpi-isa-val" class="kpi-value">0.9864 kg/m³</div>
+              <div id="kpi-isa-sub" class="kpi-sub"></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Fog vs. EFB Closing Time</div>
+              <div id="kpi-fog-val" class="kpi-value">1.94 s vs 15.6 s</div>
+              <div id="kpi-fog-sub" class="kpi-sub"></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Haul Rope vs. WSPS Cutter</div>
+              <div id="kpi-wsps-val" class="kpi-value">5.82× WSPS</div>
+              <div id="kpi-wsps-sub" class="kpi-sub"></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Winter Solar RF Beacon</div>
+              <div id="kpi-solar-val" class="kpi-value">529 Wh / 31 W</div>
+              <div id="kpi-solar-sub" class="kpi-sub"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <h2 class="card-title">Secondary Overhead Marker Cable Audit Table</h2>
+              <span id="sb-table-meta" class="hint"></span>
+            </div>
+            <div class="table-scroll">
+              <table class="audit-table">
+                <thead>
+                  <tr>
+                    <th>Configuration</th>
+                    <th>Mass</th>
+                    <th>Still Sag</th>
+                    <th>Wind Drag</th>
+                    <th>Gust H₁</th>
+                    <th>SF</th>
+                    <th>Blowout</th>
+                    <th>Swing</th>
+                    <th>Tower ΔM</th>
+                  </tr>
+                </thead>
+                <tbody id="sb-marker-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="figure-grid">
+            <article class="card figure-card">
+              <div class="row-between">
+                <h3 class="card-title">Figure 1 — Fog Visibility vs. EFB Closing Time</h3>
+                <button type="button" id="btn-dl-fig1" class="btn btn-outline btn-compact">Download SVG</button>
+              </div>
+              <div id="sb-fig1" class="svg-stage"></div>
+            </article>
+
+            <article class="card figure-card">
+              <div class="row-between">
+                <h3 class="card-title">Figure 2 — Marker Cable Blowout &amp; Tower Moment</h3>
+                <button type="button" id="btn-dl-fig2" class="btn btn-outline btn-compact">Download SVG</button>
+              </div>
+              <div id="sb-fig2" class="svg-stage"></div>
+            </article>
+
+            <article class="card figure-card">
+              <div class="row-between">
+                <h3 class="card-title">Figure 3 — WSPS Limit vs. Steel Haul Rope MBL</h3>
+                <button type="button" id="btn-dl-fig3" class="btn btn-outline btn-compact">Download SVG</button>
+              </div>
+              <div id="sb-fig3" class="svg-stage"></div>
+            </article>
+
+            <article class="card figure-card">
+              <div class="row-between">
+                <h3 class="card-title">Figure 4 — Gorge Cross-Section &amp; 3D EFB Buffer</h3>
+                <button type="button" id="btn-dl-fig4" class="btn btn-outline btn-compact">Download SVG</button>
+              </div>
+              <div id="sb-fig4" class="svg-stage"></div>
+            </article>
+          </div>
+
+          <div class="card sandbox-footer">
+            <p class="hint">
+              Equations and references match <code>docs/MITIGATION_ANALYSIS.md</code> (ISA 1976 atmosphere, elastic parabolic change-of-state cubic, EN 12385-4 6×19 IWRC wire-rope scaling, and ICAO Annex 14 30 m sphere spacing). Ice accretion and galloping are excluded (lower-bound loads).
+            </p>
+            <a
+              class="btn btn-outline btn-compact"
+              href="https://github.com/nepalcanreport977/nepal-ropeway-cable-obstacles/blob/main/docs/MITIGATION_ANALYSIS.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Read Full Engineering Paper on GitHub
+            </a>
+          </div>
         </div>
       </section>
     </div>

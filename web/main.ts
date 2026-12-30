@@ -74,6 +74,14 @@ import {
   type DevicePref,
   type MobilePane
 } from "./layout-mode.js";
+import {
+  clearDraftStorage,
+  loadDraftFromStorage,
+  resolveCaptureMethod,
+  saveDraftToStorage,
+  type DraftFormState
+} from "./draft-state.js";
+import { initAuditSandbox } from "./sandbox.js";
 import { buildBrowserZipBytes } from "./zip-browser.js";
 
 // Tell MapLibre GL JS v6 where Vite emitted the self-hosted worker bundle
@@ -145,6 +153,8 @@ let draftMarkerA: Marker | null = null;
 let draftMarkerB: Marker | null = null;
 let anchorAGpsAccuracyM: number | undefined;
 let anchorACapturedViaGps = false;
+let anchorBGpsAccuracyM: number | undefined;
+let anchorBCapturedViaGps = false;
 let stagedPhoto: StampedPhotoResult | null = null;
 let stagedPhotoUrl: string | null = null;
 let inspPhotoUrl: string | null = null;
@@ -293,7 +303,7 @@ function getDraftAnchor(prefix: "a" | "b"): AnchorPoint | null {
     elev_m: elev !== undefined ? Math.round(elev) : undefined,
     elev_source:
       elev !== undefined
-        ? prefix === "a" && anchorACapturedViaGps
+        ? (prefix === "a" ? anchorACapturedViaGps : anchorBCapturedViaGps)
           ? "gps"
           : "unknown"
         : undefined
@@ -306,6 +316,62 @@ function setAnchorInputs(prefix: "a" | "b", lat: number, lon: number, elev?: num
   if (elev !== undefined && Number.isFinite(elev)) {
     byId<HTMLInputElement>(`${prefix}-elev`).value = String(Math.round(elev));
   }
+}
+
+function snapshotDraftForm(): DraftFormState {
+  return {
+    name: byId<HTMLInputElement>("in-name").value,
+    district: byId<HTMLInputElement>("in-district").value,
+    category: byId<HTMLSelectElement>("in-category").value as WireCategory,
+    bufH: byId<HTMLInputElement>("in-buf-h").value,
+    bufV: byId<HTMLInputElement>("in-buf-v").value,
+    aLat: byId<HTMLInputElement>("a-lat").value,
+    aLon: byId<HTMLInputElement>("a-lon").value,
+    aElev: byId<HTMLInputElement>("a-elev").value,
+    aViaGps: anchorACapturedViaGps,
+    aAccuracyM: anchorAGpsAccuracyM,
+    bLat: byId<HTMLInputElement>("b-lat").value,
+    bLon: byId<HTMLInputElement>("b-lon").value,
+    bElev: byId<HTMLInputElement>("b-elev").value,
+    bViaGps: anchorBCapturedViaGps,
+    bAccuracyM: anchorBGpsAccuracyM
+  };
+}
+
+function persistDraftNow(): void {
+  saveDraftToStorage(snapshotDraftForm());
+}
+
+function restoreSavedDraftIfPresent(): boolean {
+  const saved = loadDraftFromStorage();
+  if (!saved) return false;
+  byId<HTMLInputElement>("in-name").value = saved.name;
+  byId<HTMLInputElement>("in-district").value = saved.district;
+  byId<HTMLSelectElement>("in-category").value = saved.category;
+  byId<HTMLInputElement>("in-buf-h").value = saved.bufH;
+  byId<HTMLInputElement>("in-buf-v").value = saved.bufV;
+  byId<HTMLInputElement>("a-lat").value = saved.aLat;
+  byId<HTMLInputElement>("a-lon").value = saved.aLon;
+  byId<HTMLInputElement>("a-elev").value = saved.aElev;
+  anchorACapturedViaGps = saved.aViaGps;
+  anchorAGpsAccuracyM = saved.aAccuracyM;
+  byId<HTMLInputElement>("b-lat").value = saved.bLat;
+  byId<HTMLInputElement>("b-lon").value = saved.bLon;
+  byId<HTMLInputElement>("b-elev").value = saved.bElev;
+  anchorBCapturedViaGps = saved.bViaGps;
+  anchorBGpsAccuracyM = saved.bAccuracyM;
+
+  if (saved.aLat && saved.aLon) {
+    byId("gps-a-status").textContent = saved.aViaGps
+      ? `Restored GPS lock${saved.aAccuracyM !== undefined ? ` (±${Math.round(saved.aAccuracyM)} m)` : ""}.`
+      : "Restored Anchor A pin from local draft.";
+  }
+  if (saved.bLat && saved.bLon) {
+    byId("gps-b-status").textContent = saved.bViaGps
+      ? `Restored GPS lock${saved.bAccuracyM !== undefined ? ` (±${Math.round(saved.bAccuracyM)} m)` : ""}.`
+      : "Restored Anchor B pin from local draft.";
+  }
+  return true;
 }
 
 function emptyFeatureCollection(): GeoJsonData {
@@ -595,7 +661,11 @@ function updateDraftMetricsAndDuplicates(a: AnchorPoint | null, b: AnchorPoint |
   metricsEl.appendChild(
     makeEl("div", "", `Span: ${lenM} m | Bearing A→B: ${brg}° | Buffer: ±${bufH} m H / +${bufV} m V`)
   );
-  metricsEl.appendChild(makeEl("div", "", `Clearance ceiling: ${ceilText}`));
+  const modeLabel =
+    resolveCaptureMethod(anchorACapturedViaGps, anchorBCapturedViaGps) === "dual_gps"
+      ? "Capture: dual_gps (both banks GPS-locked)"
+      : "Capture: one_bank_gps_sat_tap";
+  metricsEl.appendChild(makeEl("div", "", `Clearance ceiling: ${ceilText} · ${modeLabel}`));
 
   const matches = findSpatialDuplicates({ anchor_a: a, anchor_b: b }, spans);
   if (matches.length === 0) {
@@ -970,18 +1040,31 @@ function requestLiveGps(
   });
 }
 
-async function handleLiveGpsAnchorA(): Promise<void> {
-  const status = byId<HTMLDivElement>("gps-a-status");
-  status.textContent = "Acquiring high-accuracy GNSS lock…";
+async function handleLiveGpsAnchor(bank: "a" | "b"): Promise<void> {
+  const status = byId<HTMLDivElement>(`gps-${bank}-status`);
+  const label = bank === "a" ? "Anchor A" : "Anchor B";
+  status.textContent = `Acquiring high-accuracy GNSS lock for ${label}…`;
   try {
     const fix = await requestLiveGps();
-    anchorAGpsAccuracyM = fix.accuracyM;
-    anchorACapturedViaGps = true;
-    setAnchorInputs("a", fix.lat, fix.lon, fix.elevM);
+    if (bank === "a") {
+      anchorAGpsAccuracyM = fix.accuracyM;
+      anchorACapturedViaGps = true;
+    } else {
+      anchorBGpsAccuracyM = fix.accuracyM;
+      anchorBCapturedViaGps = true;
+    }
+    setAnchorInputs(bank, fix.lat, fix.lon, fix.elevM);
     const accOk = isGpsAccuracyAcceptable(fix.accuracyM, GPS_MAX_ACCURACY_M);
+    const nextHint =
+      bank === "a"
+        ? "Set Anchor B via Live GPS or Tap Map."
+        : anchorACapturedViaGps
+          ? "Dual-bank GPS lock ready!"
+          : "Set Anchor A via Live GPS or Tap Map.";
     status.textContent = accOk
-      ? `GPS locked (±${Math.round(fix.accuracyM)} m)${fix.elevM !== undefined ? `, alt ${Math.round(fix.elevM)} m` : ""}. Now tap the opposite bank (B).`
+      ? `GPS locked (±${Math.round(fix.accuracyM)} m)${fix.elevM !== undefined ? `, alt ${Math.round(fix.elevM)} m` : ""}. ${nextHint}`
       : `Coarse GPS fix (±${Math.round(fix.accuracyM)} m > ±${GPS_MAX_ACCURACY_M} m). Wait for open sky or verify pin manually.`;
+    persistDraftNow();
     refreshDraftPreview();
     if (map) {
       safeFlyTo([fix.lon, fix.lat], 15.2);
@@ -1016,14 +1099,14 @@ async function handlePhotoSelected(file: File): Promise<void> {
           `Blocked stale gallery upload without live GPS (${gpsErr instanceof Error ? gpsErr.message : "no fix"}). Enable Desktop test mode only when testing offline on a PC.`
         );
       }
-      const draftA = getDraftAnchor("a");
-      if (!draftA) {
-        throw new Error("Desktop test mode needs Anchor A coordinates entered before stamping.");
+      const fallbackAnchor = getDraftAnchor("a") ?? getDraftAnchor("b");
+      if (!fallbackAnchor) {
+        throw new Error("Desktop test mode needs Anchor A or B coordinates entered before stamping.");
       }
-      lat = draftA.lat;
-      lon = draftA.lon;
-      accuracyM = anchorAGpsAccuracyM;
-      elevM = draftA.elev_m;
+      lat = fallbackAnchor.lat;
+      lon = fallbackAnchor.lon;
+      accuracyM = getDraftAnchor("a") ? anchorAGpsAccuracyM : anchorBGpsAccuracyM;
+      elevM = fallbackAnchor.elev_m;
       statusTag = "DEMO-STAMP";
     }
 
@@ -1078,7 +1161,10 @@ async function handleSubmitSpan(): Promise<void> {
 
   const nowIso = new Date().toISOString();
   const id = generateNextSpanId(district);
-  const captureMethod: CaptureMethod = "one_bank_gps_sat_tap";
+  const captureMethod: CaptureMethod = resolveCaptureMethod(
+    anchorACapturedViaGps,
+    anchorBCapturedViaGps
+  );
 
   try {
     const newSpan = createSpan(
@@ -1101,7 +1187,7 @@ async function handleSubmitSpan(): Promise<void> {
               note: stagedPhoto.stampLine
             }
           : undefined,
-        note: anchorACapturedViaGps ? "Submitted via Phase 2a web intake (live GPS Anchor A + map tap B)." : "Submitted via Phase 2a web intake (manual map tap demo)."
+        note: captureMethod === "dual_gps" ? "Submitted via web intake (dual-bank live GPS)." : anchorACapturedViaGps || anchorBCapturedViaGps ? "Submitted via web intake (one-bank live GPS + map tap)." : "Submitted via web intake (manual map tap demo)."
       },
       actor,
       nowIso,
@@ -1145,6 +1231,9 @@ function clearDraftForm(): void {
   });
   anchorAGpsAccuracyM = undefined;
   anchorACapturedViaGps = false;
+  anchorBGpsAccuracyM = undefined;
+  anchorBCapturedViaGps = false;
+  clearDraftStorage();
   stagedPhoto = null;
   if (stagedPhotoUrl) {
     URL.revokeObjectURL(stagedPhotoUrl);
@@ -1153,7 +1242,8 @@ function clearDraftForm(): void {
   byId("photo-preview-wrap").classList.add("hidden");
   byId<HTMLInputElement>("photo-input").value = "";
   byId("photo-status").textContent = "No photo attached.";
-  byId("gps-a-status").textContent = "No live GPS lock captured yet.";
+  byId("gps-a-status").textContent = "No GPS fix or map pin yet.";
+  byId("gps-b-status").textContent = "No GPS fix or map pin yet.";
   setPickMode("none");
   refreshDraftPreview();
 }
@@ -1270,6 +1360,7 @@ function initMap(): void {
     map.on("load", () => {
       mapReady = true;
       if (map) attachObstacleLayers(map);
+      refreshDraftPreview();
       scheduleMapResize();
     });
 
@@ -1294,15 +1385,21 @@ function initMap(): void {
       if (!map) return;
       if (pickMode === "a") {
         anchorACapturedViaGps = false;
+        anchorAGpsAccuracyM = undefined;
         setAnchorInputs("a", e.lngLat.lat, e.lngLat.lng);
-        byId("gps-a-status").textContent = "Anchor A placed by map tap (manual demo mode).";
+        byId("gps-a-status").textContent = "Anchor A pinned on map.";
         setPickMode("none");
+        persistDraftNow();
         refreshDraftPreview();
         return;
       }
       if (pickMode === "b") {
+        anchorBCapturedViaGps = false;
+        anchorBGpsAccuracyM = undefined;
         setAnchorInputs("b", e.lngLat.lat, e.lngLat.lng);
+        byId("gps-b-status").textContent = "Anchor B pinned on map.";
         setPickMode("none");
+        persistDraftNow();
         refreshDraftPreview();
         return;
       }
@@ -1375,14 +1472,36 @@ function wireEvents(): void {
     });
   });
 
-  byId("btn-gps-a").addEventListener("click", () => void handleLiveGpsAnchorA());
+  byId("btn-gps-a").addEventListener("click", () => void handleLiveGpsAnchor("a"));
+  byId("btn-gps-b").addEventListener("click", () => void handleLiveGpsAnchor("b"));
   byId("btn-pick-a").addEventListener("click", () => setPickMode(pickMode === "a" ? "none" : "a"));
   byId("btn-pick-b").addEventListener("click", () => setPickMode(pickMode === "b" ? "none" : "b"));
   byId("btn-clear-draft").addEventListener("click", () => clearDraftForm());
 
-  ["a-lat", "a-lon", "a-elev", "b-lat", "b-lon", "b-elev", "in-buf-h", "in-buf-v"].forEach((id) => {
-    byId<HTMLInputElement>(id).addEventListener("input", () => refreshDraftPreview());
+  ["a-lat", "a-lon", "a-elev"].forEach((id) => {
+    byId<HTMLInputElement>(id).addEventListener("input", () => {
+      anchorACapturedViaGps = false;
+      persistDraftNow();
+      refreshDraftPreview();
+    });
   });
+  ["b-lat", "b-lon", "b-elev"].forEach((id) => {
+    byId<HTMLInputElement>(id).addEventListener("input", () => {
+      anchorBCapturedViaGps = false;
+      persistDraftNow();
+      refreshDraftPreview();
+    });
+  });
+  ["in-buf-h", "in-buf-v"].forEach((id) => {
+    byId<HTMLInputElement>(id).addEventListener("input", () => {
+      persistDraftNow();
+      refreshDraftPreview();
+    });
+  });
+  ["in-name", "in-district"].forEach((id) => {
+    byId<HTMLInputElement>(id).addEventListener("input", () => persistDraftNow());
+  });
+  byId<HTMLSelectElement>("in-category").addEventListener("change", () => persistDraftNow());
 
   // Keep Report Cable and Registry & 2-Key role selectors synced bidirectionally
   byId<HTMLSelectElement>("actor-tier").addEventListener("change", () => {
@@ -1529,9 +1648,15 @@ async function bootstrap(): Promise<void> {
   renderSpanList();
   void renderInspector();
   updateExportSummary();
+  const restoredDraft = restoreSavedDraftIfPresent();
   syncActorInputs("report", false);
+  initAuditSandbox(triggerDownload);
   syncLayoutMode();
   initMap();
+  if (restoredDraft) {
+    refreshDraftPreview();
+    showToast("Restored in-progress cable draft from local browser storage.", "ok");
+  }
 
   if (!hasIdb) {
     showToast("IndexedDB unavailable; changes stay in memory for this tab only.", "err");
