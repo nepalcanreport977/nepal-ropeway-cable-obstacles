@@ -18,7 +18,7 @@
           <div class="brand-copy">
             <h1 class="brand-title">Nepal Ropeway &amp; Cable Obstacles</h1>
             <p class="brand-sub">
-              Open technical prototype by
+              Open prototype by
               <a href="https://www.nepalcanreport.com" target="_blank" rel="noopener noreferrer">Nepal Can Report</a>
               · Not affiliated with CAAN or Govt. of Nepal
             </p>
@@ -41,18 +41,21 @@
       </header>
 
       <div class="demo-banner" role="alert">
-        <strong>SYNTHETIC DEMO DATA — NOT FOR FLIGHT:</strong>
-        Phase 2a runs entirely in your browser (IndexedDB local storage). Records and role switches are
-        demonstration prototypes; production deployments require server-side Ed25519 attestation
-        (see <code>SECURITY.md</code>).
+        <strong>SYNTHETIC DEMO — NOT FOR FLIGHT:</strong>
+        <span class="demo-detail-full">
+          Phase 2a runs entirely in your browser (IndexedDB local storage). Records and role switches are
+          demonstration prototypes; production deployments require server-side Ed25519 attestation
+          (see <code>SECURITY.md</code>).
+        </span>
+        <span class="demo-detail-short">Local browser demo (IndexedDB).</span>
       </div>
 
       <nav class="main-tabs" aria-label="Primary sections">
         <button type="button" class="tab-btn active" data-main-tab="map-intake" id="tab-map-intake">
-          Tab 1: Obstacle Map &amp; Field Intake
+          Tab 1: <span class="hide-phone">Obstacle </span>Map &amp; <span class="hide-phone">Field </span>Intake
         </button>
         <button type="button" class="tab-btn" data-main-tab="audit-sandbox" id="tab-audit-sandbox">
-          Tab 2: Engineering Audit Sandbox <span class="tab-tag">Phase 2b</span>
+          Tab 2: <span class="hide-phone">Engineering </span>Audit Sandbox <span class="tab-tag">2b</span>
         </button>
       </nav>
 
@@ -88,9 +91,9 @@
 
           <div class="map-legend" aria-label="Corridor status legend">
             <span class="legend-item"><span class="swatch swatch-active"></span> Active (300 m H / +150 m V)</span>
-            <span class="legend-item"><span class="swatch swatch-pending"></span> Pending removal (1st key only)</span>
-            <span class="legend-item"><span class="swatch swatch-provisional"></span> Provisional (citizen photo)</span>
-            <span class="legend-item"><span class="swatch swatch-draft"></span> Draft span preview</span>
+            <span class="legend-item"><span class="swatch swatch-pending"></span> Pending removal (1st key)</span>
+            <span class="legend-item"><span class="swatch swatch-provisional"></span> Provisional (photo)</span>
+            <span class="legend-item"><span class="swatch swatch-draft"></span> Draft preview</span>
           </div>
         </section>
 
@@ -111,7 +114,7 @@
 
           <!-- SIDE TAB 1: REPORT CABLE -->
           <section id="side-report" class="side-panel">
-            <div class="card">
+            <div class="card role-card">
               <h2 class="card-title">1. Simulated Reporter Role</h2>
               <p class="hint">
                 Demo-only role switcher. Live deployments enforce authority-signed Ed25519 tokens.
@@ -120,9 +123,9 @@
                 <label class="field">
                   <span>Tier</span>
                   <select id="actor-tier">
-                    <option value="tier3_public">Tier 3 — Public (photo required → provisional)</option>
-                    <option value="tier1_aviation">Tier 1 — Aviation (pilot/officer → active)</option>
-                    <option value="tier2_project">Tier 2 — Project (hydro/engineer → active)</option>
+                    <option value="tier3_public">Tier 3: Public (photo → provisional)</option>
+                    <option value="tier1_aviation">Tier 1: Aviation (pilot/officer → active)</option>
+                    <option value="tier2_project">Tier 2: Project (hydro/engineer → active)</option>
                   </select>
                 </label>
                 <label class="field">
@@ -268,9 +271,23 @@
               <div class="two-key-box">
                 <h3 class="mini-title">Two-Key Removal &amp; Verification Simulator</h3>
                 <p class="hint">
-                  Uses your active role &amp; Actor ID from the <strong>Report Cable</strong> tab.
-                  Change Actor ID (e.g. <code>demo-pilot-a</code> → <code>demo-pilot-b</code>) to test Key #2!
+                  Switch Tier or Actor ID right here (e.g. <code>demo-pilot-a</code> → <code>demo-pilot-b</code>)
+                  to test Key #1 and Key #2 without leaving this tab.
                 </p>
+                <div class="insp-role-controls">
+                  <label class="field">
+                    <span>Active Tier</span>
+                    <select id="insp-actor-tier">
+                      <option value="tier3_public">Tier 3: Public</option>
+                      <option value="tier1_aviation">Tier 1: Aviation</option>
+                      <option value="tier2_project">Tier 2: Project</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Active Actor ID</span>
+                    <input id="insp-actor-id" type="text" value="demo-citizen-01" maxlength="64" autocomplete="off" />
+                  </label>
+                </div>
                 <div class="role-strip" id="insp-role-summary"></div>
                 <div id="insp-actions" class="action-grid"></div>
                 <div id="insp-error" class="alert-box alert-error hidden"></div>

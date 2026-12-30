@@ -27,7 +27,8 @@ import {
   clearanceCeilingMeters,
   haversineDistanceM,
   initialBearingDeg,
-  metersToFeet
+  metersToFeet,
+  midpoint
 } from "../src/geo.js";
 import {
   confirmRemoval,
@@ -240,7 +241,8 @@ function syncLayoutMode(): void {
 function setViewPref(next: DevicePref): void {
   viewPref = next;
   syncLayoutMode();
-  window.setTimeout(scheduleMapResize, 60);
+  window.setTimeout(scheduleMapResize, 80);
+  window.setTimeout(scheduleMapResize, 220);
 }
 
 function showToast(message: string, kind: "ok" | "err" = "ok"): void {
@@ -341,12 +343,36 @@ function buildDraftGeoJson(): GeoJsonData {
   return { type: "FeatureCollection", features } as unknown as GeoJsonData;
 }
 
+function buildObstaclePointsGeoJson(): GeoJsonData {
+  const visible = filterExportableSpans(spans, getExportOptions());
+  const features = visible.map((span) => {
+    const mid = midpoint(span.anchor_a, span.anchor_b);
+    return {
+      type: "Feature",
+      id: `${span.id}-dot`,
+      properties: {
+        id: span.id,
+        name: span.name,
+        status: span.status
+      },
+      geometry: {
+        type: "Point",
+        coordinates: [mid.lon, mid.lat]
+      }
+    };
+  });
+  return { type: "FeatureCollection", features } as unknown as GeoJsonData;
+}
+
 function attachObstacleLayers(m: LibreMap): void {
   const opts = getExportOptions();
   const data = exportGeoJson(spans, opts) as unknown as GeoJsonData;
 
   if (!m.getSource("obstacles")) {
     m.addSource("obstacles", { type: "geojson", data });
+  }
+  if (!m.getSource("obstacle-points")) {
+    m.addSource("obstacle-points", { type: "geojson", data: buildObstaclePointsGeoJson() });
   }
   if (!m.getSource("draft-span")) {
     m.addSource("draft-span", { type: "geojson", data: buildDraftGeoJson() });
@@ -425,6 +451,31 @@ function attachObstacleLayers(m: LibreMap): void {
     });
   }
 
+  // High-visibility midpoint markers so spans show immediately at national zoom
+  if (!m.getLayer("obstacle-dots")) {
+    m.addLayer({
+      id: "obstacle-dots",
+      type: "circle",
+      source: "obstacle-points",
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 7, 12, 6, 15, 4.5],
+        "circle-color": [
+          "match",
+          ["get", "status"],
+          "active",
+          "#dc2626",
+          "pending_removal",
+          "#d97706",
+          "provisional",
+          "#eab308",
+          "#6b7280"
+        ],
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 2
+      }
+    });
+  }
+
   // Draft intake preview
   if (!m.getLayer("draft-corridor-fill")) {
     m.addLayer({
@@ -470,6 +521,10 @@ function refreshMapSources(): void {
   const obs = map.getSource("obstacles") as GeoJSONSource | undefined;
   if (obs) {
     void obs.setData(exportGeoJson(spans, getExportOptions()) as unknown as GeoJsonData);
+  }
+  const pts = map.getSource("obstacle-points") as GeoJSONSource | undefined;
+  if (pts) {
+    void pts.setData(buildObstaclePointsGeoJson());
   }
   refreshDraftPreview();
 }
@@ -734,6 +789,29 @@ function applyTransition(spanId: string, fn: (span: CableSpan, actor: Actor) => 
   }
 }
 
+function syncActorInputs(source: "report" | "inspector", suggestDefaultId = false): void {
+  const repTier = byId<HTMLSelectElement>("actor-tier");
+  const repId = byId<HTMLInputElement>("actor-id");
+  const inspTier = byId<HTMLSelectElement>("insp-actor-tier");
+  const inspId = byId<HTMLInputElement>("insp-actor-id");
+
+  const nextTier = source === "report" ? repTier.value : inspTier.value;
+  let nextId = source === "report" ? repId.value : inspId.value;
+
+  if (suggestDefaultId && nextId.trim().startsWith("demo-")) {
+    if (nextTier === "tier1_aviation") nextId = "demo-pilot-a";
+    if (nextTier === "tier2_project") nextId = "demo-hydro-01";
+    if (nextTier === "tier3_public") nextId = "demo-citizen-01";
+  }
+
+  repTier.value = nextTier;
+  inspTier.value = nextTier;
+  if (repId.value !== nextId) repId.value = nextId;
+  if (inspId.value !== nextId) inspId.value = nextId;
+
+  updateInspectorRoleSummary();
+}
+
 function updateInspectorRoleSummary(): void {
   const actor = getCurrentActor();
   byId("insp-role-summary").textContent = `Acting as: ${actor.id} (${actor.tier})`;
@@ -765,7 +843,7 @@ async function renderInspector(): Promise<void> {
     ["Ceiling", ceilM !== undefined ? `${metersToFeet(ceilM)} ft (${ceilM} m)` : "Unknown"],
     ["Buffers", `±${span.buffer_horizontal_m} m H / +${span.buffer_vertical_m} m V`],
     ["Capture", span.capture_method],
-    ["Updated", span.last_confirmed_at.slice(0, 19).replace("T", " ") + "Z"],
+    ["Last Active", span.last_confirmed_at.slice(0, 19).replace("T", " ") + "Z"],
     ["Key #1 Flag", span.removal_flag ? span.removal_flag.actor_id : "None"]
   ];
   for (const [k, v] of fields) {
@@ -1192,7 +1270,17 @@ function initMap(): void {
     map.on("load", () => {
       mapReady = true;
       if (map) attachObstacleLayers(map);
+      scheduleMapResize();
     });
+
+    for (const interactiveLayer of ["obstacle-dots", "obstacle-wires", "obstacle-corridors-fill"]) {
+      map.on("mouseenter", interactiveLayer, () => {
+        if (map && pickMode === "none") map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", interactiveLayer, () => {
+        if (map && pickMode === "none") map.getCanvas().style.cursor = "";
+      });
+    }
 
     map.on("error", (ev) => {
       if (ev.error instanceof GPUInitializationError) {
@@ -1221,7 +1309,7 @@ function initMap(): void {
 
       if (map.getLayer("obstacle-corridors-fill")) {
         const hit = map.queryRenderedFeatures(e.point, {
-          layers: ["obstacle-wires", "obstacle-corridors-fill"]
+          layers: ["obstacle-dots", "obstacle-wires", "obstacle-corridors-fill"]
         });
         const firstId = hit[0]?.properties?.id;
         if (typeof firstId === "string") {
@@ -1296,17 +1384,18 @@ function wireEvents(): void {
     byId<HTMLInputElement>(id).addEventListener("input", () => refreshDraftPreview());
   });
 
-  // Sync convenient actor ID suggestions when switching demo role
+  // Keep Report Cable and Registry & 2-Key role selectors synced bidirectionally
   byId<HTMLSelectElement>("actor-tier").addEventListener("change", () => {
-    const tier = byId<HTMLSelectElement>("actor-tier").value;
-    const idInput = byId<HTMLInputElement>("actor-id");
-    if (tier === "tier1_aviation" && idInput.value.startsWith("demo-")) idInput.value = "demo-pilot-a";
-    if (tier === "tier2_project" && idInput.value.startsWith("demo-")) idInput.value = "demo-hydro-01";
-    if (tier === "tier3_public" && idInput.value.startsWith("demo-")) idInput.value = "demo-citizen-01";
-    updateInspectorRoleSummary();
+    syncActorInputs("report", true);
   });
   byId<HTMLInputElement>("actor-id").addEventListener("input", () => {
-    updateInspectorRoleSummary();
+    syncActorInputs("report", false);
+  });
+  byId<HTMLSelectElement>("insp-actor-tier").addEventListener("change", () => {
+    syncActorInputs("inspector", true);
+  });
+  byId<HTMLInputElement>("insp-actor-id").addEventListener("input", () => {
+    syncActorInputs("inspector", false);
   });
 
   byId<HTMLInputElement>("photo-input").addEventListener("change", (ev) => {
@@ -1440,6 +1529,7 @@ async function bootstrap(): Promise<void> {
   renderSpanList();
   void renderInspector();
   updateExportSummary();
+  syncActorInputs("report", false);
   syncLayoutMode();
   initMap();
 
