@@ -4,76 +4,96 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- NRCO_CSP_META -->
-    <title>Nepal Ropeway &amp; Cable Obstacles — Field Intake &amp; Engineering Audit</title>
+    <title>Nepal Ropeway &amp; Cable Obstacles | Field Registry &amp; Flight Audit</title>
     <meta
       name="description"
-      content="Open-source MapLibre GL obstacle viewer, one-bank GPS + opposite-ridge tap reporting prototype, pixel-stamped photo intake, and cockpit EFB exporter by Nepal Can Report."
+      content="Open-source MapLibre GL obstacle viewer, dual-bank GPS field reporting prototype, pixel-stamped photo intake, cockpit EFB exporter, and 3D helicopter wire-strike audit sandbox by Nepal Can Report."
+    />
+    <meta name="theme-color" content="#0b5e73" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Nepal Ropeway &amp; Cable Obstacles" />
+    <meta
+      property="og:description"
+      content="Open-source Himalayan aerial cable obstacle map, cockpit EFB exporter, and 3D helicopter flight-safety audit sandbox."
+    />
+    <meta property="og:url" content="https://nepalcanreport977.github.io/nepal-ropeway-cable-obstacles/" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b5e73'/%3E%3Cpath d='M5 25l7-12 6 8 4.5-7L27 25' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M5 10c6 4 16 4 22 0' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='13' r='2' fill='%23fff'/%3E%3C/svg%3E"
     />
   </head>
   <body data-view-pref="auto" data-mobile-pane="split">
     <div class="app-shell">
       <header class="app-header">
         <div class="brand">
-          <span class="brand-badge" aria-hidden="true">NRCO</span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 19l5.5-9.5L13 16l3.5-5.5L21 19" />
+              <path d="M3 7c5 3.2 13 3.2 18 0" />
+              <circle cx="12" cy="9.4" r="1.4" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
           <div class="brand-copy">
-            <h1 class="brand-title">Nepal Ropeway &amp; Cable Obstacles</h1>
+            <h1 class="brand-title">Nepal Ropeway Obstacles</h1>
             <p class="brand-sub">
-              Open prototype by
               <a href="https://www.nepalcanreport.com" target="_blank" rel="noopener noreferrer">Nepal Can Report</a>
-              · Not affiliated with CAAN or Govt. of Nepal
+              <span class="dot-sep" aria-hidden="true">·</span>
+              <span>Independent civic prototype</span>
             </p>
           </div>
         </div>
 
+        <nav class="main-tabs" aria-label="Workspace sections">
+          <button type="button" class="tab-btn active" data-main-tab="map-intake" id="tab-map-intake">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14"/><path d="M15 6v14"/></svg>
+            <span>Obstacle Map<span class="hide-phone"> &amp; Intake</span></span>
+          </button>
+          <button type="button" class="tab-btn" data-main-tab="audit-sandbox" id="tab-audit-sandbox">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+            <span>Flight Audit<span class="hide-phone"> Sandbox</span></span>
+          </button>
+        </nav>
+
         <div class="header-controls">
-          <div class="layout-switch" role="group" aria-label="Device layout mode">
-            <button type="button" class="layout-btn active" data-view-mode="auto" id="btn-view-auto" title="Auto-detect Phone, Tablet, or Laptop">Auto</button>
-            <button type="button" class="layout-btn" data-view-mode="phone" id="btn-view-phone" title="Preview Phone layout">Phone</button>
-            <button type="button" class="layout-btn" data-view-mode="tablet" id="btn-view-tablet" title="Preview Tablet / iPad layout">Tablet</button>
-            <button type="button" class="layout-btn" data-view-mode="laptop" id="btn-view-laptop" title="Preview Laptop layout">Laptop</button>
-          </div>
           <div class="header-status">
-            <span id="layout-badge" class="pill pill-blue">Auto</span>
             <span id="network-badge" class="pill pill-online">Online</span>
-            <span id="queue-badge" class="pill pill-muted">0 local photos</span>
+            <span id="queue-badge" class="pill pill-muted">0 photos</span>
+            <span id="layout-badge" class="pill pill-blue sr-only-desktop">Auto</span>
+          </div>
+          <div class="layout-switch" role="group" aria-label="Viewport preview">
+            <button type="button" class="layout-btn active" data-view-mode="auto" id="btn-view-auto" title="Match current screen size">Auto</button>
+            <button type="button" class="layout-btn" data-view-mode="phone" id="btn-view-phone" title="Preview phone layout">Phone</button>
+            <button type="button" class="layout-btn" data-view-mode="tablet" id="btn-view-tablet" title="Preview tablet layout">Tablet</button>
+            <button type="button" class="layout-btn" data-view-mode="laptop" id="btn-view-laptop" title="Preview laptop layout">Laptop</button>
           </div>
         </div>
       </header>
 
       <div class="demo-banner" role="alert">
-        <strong>SYNTHETIC DEMO — NOT FOR FLIGHT:</strong>
+        <span class="demo-dot" aria-hidden="true"></span>
+        <span class="demo-label">Not for flight navigation</span>
         <span class="demo-detail-full">
-          This web prototype runs entirely in your browser (IndexedDB local storage). Records and role switches are
-          demonstration prototypes; production deployments require server-side Ed25519 attestation
-          (see <code>SECURITY.md</code>).
+          Synthetic local demo (not affiliated with CAAN or Govt. of Nepal).
         </span>
-        <span class="demo-detail-short">Local browser demo (IndexedDB).</span>
+        <span class="demo-detail-short">Local browser demo only.</span>
       </div>
 
-      <nav class="main-tabs" aria-label="Primary sections">
-        <button type="button" class="tab-btn active" data-main-tab="map-intake" id="tab-map-intake">
-          Tab 1: <span class="hide-phone">Obstacle </span>Map &amp; <span class="hide-phone">Field </span>Intake
-        </button>
-        <button type="button" class="tab-btn" data-main-tab="audit-sandbox" id="tab-audit-sandbox">
-          Tab 2: <span class="hide-phone">Engineering </span>Audit Sandbox
-        </button>
-      </nav>
-
-      <!-- Phone-only view switch (Full Map / Split View / Form & List) -->
+      <!-- Phone-only pane switcher -->
       <div id="mobile-view-bar" class="mobile-view-bar" role="group" aria-label="Mobile screen view">
-        <button type="button" class="mobile-pane-btn" data-mobile-pane="map" id="btn-mob-map">Full Map</button>
-        <button type="button" class="mobile-pane-btn active" data-mobile-pane="split" id="btn-mob-split">Split View</button>
-        <button type="button" class="mobile-pane-btn" data-mobile-pane="panel" id="btn-mob-panel">Form &amp; List</button>
+        <button type="button" class="mobile-pane-btn" data-mobile-pane="map" id="btn-mob-map">Map</button>
+        <button type="button" class="mobile-pane-btn active" data-mobile-pane="split" id="btn-mob-split">Split</button>
+        <button type="button" class="mobile-pane-btn" data-mobile-pane="panel" id="btn-mob-panel">Controls</button>
       </div>
 
       <main id="panel-map-intake" class="workspace">
-        <section class="map-column" aria-label="Interactive Nepal cable map">
+        <section class="map-column" aria-label="Interactive Nepal cable obstacle map">
           <div class="map-toolbar">
-            <div class="toolbar-group" role="group" aria-label="Basemap switcher">
+            <div class="toolbar-group" role="group" aria-label="Basemap layer">
               <button type="button" id="btn-base-sat" class="tool-btn active">Satellite</button>
-              <button type="button" id="btn-base-osm" class="tool-btn">Streets</button>
+              <button type="button" id="btn-base-osm" class="tool-btn">Topo Streets</button>
             </div>
-            <div class="toolbar-group" role="group" aria-label="Quick fly-to presets">
+            <div class="toolbar-group" role="group" aria-label="Quick corridor focus">
               <button type="button" class="tool-btn" data-fly="nepal">Nepal</button>
               <button type="button" class="tool-btn" data-fly="NRCO-SYN-001">Dolakha</button>
               <button type="button" class="tool-btn" data-fly="NRCO-SYN-002">Gorkha</button>
@@ -82,85 +102,102 @@
           </div>
 
           <div id="map-pick-banner" class="map-pick-banner hidden" role="status" aria-live="polite">
-            <span id="map-pick-banner-text">Tap the map to place pin.</span>
+            <span id="map-pick-banner-text">Tap the map to place anchor pin</span>
             <button type="button" id="btn-cancel-pick" class="btn-banner-cancel">Cancel</button>
           </div>
 
           <div id="map-skeleton" class="map-skeleton" aria-hidden="true">
+            <div class="skeleton-topo"></div>
             <div class="skeleton-shimmer"></div>
-            <div class="skeleton-label">Loading Himalayan satellite &amp; obstacle corridors…</div>
+            <div class="skeleton-label">
+              <span class="skeleton-pulse-dot"></span>
+              <span>Loading Himalayan satellite tiles &amp; obstacle corridors</span>
+            </div>
           </div>
-          <div id="map" class="map-canvas" role="region" aria-label="MapLibre GL obstacle map"></div>
+
+          <div id="map" class="map-canvas" data-lenis-prevent role="region" aria-label="MapLibre GL obstacle map"></div>
+
           <div id="map-circuit-banner" class="map-circuit-banner hidden" role="status" aria-live="polite">
-            <span id="map-circuit-text">Map tiles temporarily rate-limited or offline.</span>
+            <span id="map-circuit-text">Basemap tiles paused or offline</span>
             <div class="circuit-actions">
               <button type="button" id="btn-circuit-switch" class="btn-banner-action">Switch Basemap</button>
               <button type="button" id="btn-circuit-retry" class="btn-banner-cancel">Retry</button>
             </div>
           </div>
+
           <div id="map-fallback" class="map-fallback hidden" role="alert"></div>
 
           <div class="map-legend" aria-label="Corridor status legend">
-            <span class="legend-item"><span class="swatch swatch-active" aria-hidden="true"></span><span><strong>Active</strong> (±300m H / +150m V)</span></span>
-            <span class="legend-item"><span class="swatch swatch-pending" aria-hidden="true"></span><span><strong>Pending removal</strong> (1st key)</span></span>
-            <span class="legend-item"><span class="swatch swatch-provisional" aria-hidden="true"></span><span><strong>Provisional</strong> (citizen photo)</span></span>
-            <span class="legend-item"><span class="swatch swatch-draft" aria-hidden="true"></span><span><strong>Draft preview</strong> (new span)</span></span>
+            <span class="legend-item"><span class="swatch swatch-active" aria-hidden="true"></span><span><strong>Active</strong> ±300m H / +150m V</span></span>
+            <span class="legend-item"><span class="swatch swatch-pending" aria-hidden="true"></span><span><strong>Pending removal</strong> 1st key</span></span>
+            <span class="legend-item"><span class="swatch swatch-provisional" aria-hidden="true"></span><span><strong>Provisional</strong> photo report</span></span>
+            <span class="legend-item"><span class="swatch swatch-draft" aria-hidden="true"></span><span><strong>Draft</strong> preview</span></span>
           </div>
         </section>
 
-        <aside class="sidebar" aria-label="Field intake and registry controls">
-          <div class="sub-tabs" role="tablist">
-            <button type="button" class="sub-tab active" data-side-tab="report" role="tab" aria-selected="true">
-              Report Cable
-            </button>
-            <button type="button" class="sub-tab" data-side-tab="registry" role="tab" aria-selected="false">
-              Registry &amp; 2-Key
-            </button>
-            <button type="button" class="sub-tab" data-side-tab="exports" role="tab" aria-selected="false">
-              Exports
-            </button>
+        <aside class="sidebar" data-lenis-prevent aria-label="Field intake and registry controls">
+          <div class="sub-tabs-wrap">
+            <div class="sub-tabs" role="tablist">
+              <button type="button" class="sub-tab active" data-side-tab="report" role="tab" aria-selected="true">
+                Report
+              </button>
+              <button type="button" class="sub-tab" data-side-tab="registry" role="tab" aria-selected="false">
+                Registry &amp; 2-Key
+              </button>
+              <button type="button" class="sub-tab" data-side-tab="exports" role="tab" aria-selected="false">
+                EFB Exports
+              </button>
+            </div>
           </div>
 
           <div id="global-toast" class="toast hidden" role="status" aria-live="polite"></div>
 
           <!-- SIDE TAB 1: REPORT CABLE -->
           <section id="side-report" class="side-panel">
-            <div class="card role-card">
-              <h2 class="card-title">1. Simulated Reporter Role</h2>
-              <p class="hint">
-                Demo-only role switcher. Live deployments enforce authority-signed Ed25519 tokens.
-              </p>
-              <div class="grid-2">
-                <label class="field">
-                  <span>Tier</span>
-                  <select id="actor-tier">
-                    <option value="tier3_public">Tier 3: Public (photo → provisional)</option>
-                    <option value="tier1_aviation">Tier 1: Aviation (pilot/officer → active)</option>
-                    <option value="tier2_project">Tier 2: Project (hydro/engineer → active)</option>
-                  </select>
-                </label>
-                <label class="field">
-                  <span>Actor ID</span>
-                  <input id="actor-id" type="text" value="demo-citizen-01" maxlength="64" autocomplete="off" />
-                </label>
+            <details class="role-disclosure">
+              <summary class="role-disclosure-summary">
+                <div class="role-summary-left">
+                  <svg class="icon icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <span id="role-disclosure-label">Tier 3 Public · demo-citizen-01</span>
+                </div>
+                <span class="role-summary-action">Switch role</span>
+              </summary>
+              <div class="role-disclosure-body">
+                <p class="hint">
+                  Demo role switcher. Production deployments verify authority-signed Ed25519 credentials on the server.
+                </p>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Trust tier</span>
+                    <select id="actor-tier">
+                      <option value="tier3_public">Tier 3: Public (photo -> provisional)</option>
+                      <option value="tier1_aviation">Tier 1: Aviation (pilot/officer -> active)</option>
+                      <option value="tier2_project">Tier 2: Project (hydro/engineer -> active)</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Actor ID</span>
+                    <input id="actor-id" type="text" value="demo-citizen-01" maxlength="64" autocomplete="off" />
+                  </label>
+                </div>
               </div>
-            </div>
+            </details>
 
-            <div class="card">
-              <h2 class="card-title">2. Cable Details</h2>
+            <div class="form-section">
+              <h2 class="section-heading">Cable details</h2>
               <div class="grid-2">
                 <label class="field">
-                  <span>Span Name</span>
-                  <input id="in-name" type="text" placeholder="e.g. Kaligandaki Haul Line" maxlength="80" />
+                  <span>Span name</span>
+                  <input id="in-name" type="text" placeholder="Kaligandaki Haul Line" maxlength="80" />
                 </label>
                 <label class="field">
                   <span>District</span>
-                  <input id="in-district" type="text" placeholder="e.g. Kaski" maxlength="48" />
+                  <input id="in-district" type="text" placeholder="Kaski" maxlength="48" />
                 </label>
               </div>
               <div class="grid-2">
                 <label class="field">
-                  <span>Category</span>
+                  <span>Wire category</span>
                   <select id="in-category">
                     <option value="material_ropeway">Material ropeway</option>
                     <option value="tuin">Tuin river crossing</option>
@@ -170,56 +207,68 @@
                   </select>
                 </label>
                 <label class="field">
-                  <span>Buffer (H / V meters)</span>
+                  <span>Safety buffer (H / V m)</span>
                   <div class="inline-pair">
-                    <input id="in-buf-h" type="number" value="300" min="100" max="2000" step="10" aria-label="Horizontal buffer meters" />
-                    <input id="in-buf-v" type="number" value="150" min="50" max="1000" step="10" aria-label="Vertical buffer meters" />
+                    <input id="in-buf-h" class="mono-input" type="number" value="300" min="100" max="2000" step="10" aria-label="Horizontal buffer meters" />
+                    <input id="in-buf-v" class="mono-input" type="number" value="150" min="50" max="1000" step="10" aria-label="Vertical buffer meters" />
                   </div>
                 </label>
               </div>
             </div>
 
-            <div class="card card-span-full">
+            <div class="form-section">
               <div class="row-between">
-                <h2 class="card-title">3. Anchor A &amp; Anchor B Coordinates</h2>
-                <button type="button" id="btn-clear-draft" class="btn btn-ghost btn-compact">Clear</button>
+                <h2 class="section-heading">Anchor coordinates</h2>
+                <button type="button" id="btn-clear-draft" class="btn btn-ghost btn-compact">Clear draft</button>
               </div>
               <p class="hint">
-                Lock both banks with Live GPS (<code>dual_gps</code>) or lock your bank with GPS and tap the opposite tower on Satellite view. Draft auto-saves while you cross the valley.
+                Lock both banks with GPS, or tap the opposite ridge on Satellite. Drafts save automatically.
               </p>
               <div id="pick-mode-note" class="status-line hidden"></div>
 
               <div class="anchor-pair-grid">
                 <div class="anchor-block">
                   <div class="anchor-header">
-                    <span class="anchor-heading">Anchor A — Bank 1</span>
+                    <span class="anchor-heading"><span class="anchor-tag">A</span> Bank 1</span>
                     <div class="anchor-btn-pair">
-                      <button type="button" id="btn-gps-a" class="btn btn-primary btn-anchor">Live GPS</button>
-                      <button type="button" id="btn-pick-a" class="btn btn-outline btn-anchor">Tap Map</button>
+                      <button type="button" id="btn-gps-a" class="btn btn-primary btn-anchor">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+                        <span>Live GPS</span>
+                      </button>
+                      <button type="button" id="btn-pick-a" class="btn btn-outline btn-anchor">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.4-6-10a6 6 0 1112 0c0 4.6-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
+                        <span>Tap map</span>
+                      </button>
                     </div>
                   </div>
                   <div class="grid-3">
-                    <label class="field"><span>Lat</span><input id="a-lat" type="number" step="0.00001" inputmode="decimal" placeholder="28.34500" /></label>
-                    <label class="field"><span>Lon</span><input id="a-lon" type="number" step="0.00001" inputmode="decimal" placeholder="83.92100" /></label>
-                    <label class="field field-elev"><span>Elev (m)</span><input id="a-elev" type="number" step="1" inputmode="numeric" placeholder="1820" /></label>
+                    <label class="field"><span>Latitude</span><input id="a-lat" class="mono-input" type="number" step="0.00001" inputmode="decimal" placeholder="28.34500" /></label>
+                    <label class="field"><span>Longitude</span><input id="a-lon" class="mono-input" type="number" step="0.00001" inputmode="decimal" placeholder="83.92100" /></label>
+                    <label class="field field-elev"><span>Elev (m)</span><input id="a-elev" class="mono-input" type="number" step="1" inputmode="numeric" placeholder="1820" /></label>
                   </div>
-                  <div id="gps-a-status" class="hint">No GPS fix or map pin yet.</div>
+                  <div id="gps-a-status" class="hint mono-hint">No GPS fix or map pin yet</div>
                 </div>
 
                 <div class="anchor-block">
                   <div class="anchor-header">
-                    <span class="anchor-heading">Anchor B — Bank 2</span>
+                    <span class="anchor-heading"><span class="anchor-tag">B</span> Bank 2</span>
                     <div class="anchor-btn-pair">
-                      <button type="button" id="btn-gps-b" class="btn btn-primary btn-anchor">Live GPS</button>
-                      <button type="button" id="btn-pick-b" class="btn btn-outline btn-anchor">Tap Map</button>
+                      <button type="button" id="btn-gps-b" class="btn btn-primary btn-anchor">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+                        <span>Live GPS</span>
+                      </button>
+                      <button type="button" id="btn-pick-b" class="btn btn-outline btn-anchor">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.4-6-10a6 6 0 1112 0c0 4.6-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
+                        <span>Tap map</span>
+                      </button>
                     </div>
                   </div>
                   <div class="grid-3">
-                    <label class="field"><span>Lat</span><input id="b-lat" type="number" step="0.00001" inputmode="decimal" placeholder="28.34810" /></label>
-                    <label class="field"><span>Lon</span><input id="b-lon" type="number" step="0.00001" inputmode="decimal" placeholder="83.92540" /></label>
-                    <label class="field field-elev"><span>Elev (m)</span><input id="b-elev" type="number" step="1" inputmode="numeric" placeholder="1950" /></label>
+                    <label class="field"><span>Latitude</span><input id="b-lat" class="mono-input" type="number" step="0.00001" inputmode="decimal" placeholder="28.34810" /></label>
+                    <label class="field"><span>Longitude</span><input id="b-lon" class="mono-input" type="number" step="0.00001" inputmode="decimal" placeholder="83.92540" /></label>
+                    <label class="field field-elev"><span>Elev (m)</span><input id="b-elev" class="mono-input" type="number" step="1" inputmode="numeric" placeholder="1950" /></label>
                   </div>
-                  <div id="gps-b-status" class="hint">No GPS fix or map pin yet.</div>
+                  <div id="gps-b-status" class="hint mono-hint">No GPS fix or map pin yet</div>
                 </div>
               </div>
 
@@ -227,44 +276,45 @@
               <div id="dup-alert" class="alert-box hidden"></div>
             </div>
 
-            <div class="card card-span-full">
-              <h2 class="card-title">4. Live Photo + Bottom Coordinate Stamp</h2>
+            <div class="form-section">
+              <h2 class="section-heading">Evidence photo</h2>
               <p class="hint">
-                Captures GPS at shutter time, appends a dark coordinate strip <em>below</em> the photo
-                (anchor stays unobstructed), strips personal device EXIF, and queues offline in IndexedDB.
-                Required for Tier 3 public reports.
+                Stamps coordinates and Nepal Time below the photo and strips EXIF. Required for Tier 3 reports.
               </p>
               <div class="photo-controls">
-                <label class="btn btn-outline file-label">
-                  <span>Take / Select Cable Photo</span>
+                <label class="photo-dropzone file-label">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  <span>Take or select cable photo</span>
                   <input id="photo-input" type="file" accept="image/*" capture="environment" class="sr-only" />
                 </label>
                 <label class="checkbox-row">
                   <input id="photo-allow-fallback" type="checkbox" />
-                  <span>Desktop test mode: allow Anchor A / coarse GPS (&gt;50 m) when camera has no fresh fix</span>
+                  <span>Allow Anchor A or coarse GPS (&gt;50 m) when testing on desktop</span>
                 </label>
               </div>
-              <div id="photo-status" class="hint">No photo attached.</div>
+              <div id="photo-status" class="hint mono-hint">No photo attached</div>
               <div id="photo-preview-wrap" class="photo-preview-wrap hidden">
                 <img id="photo-preview-img" alt="Stamped cable photograph preview" loading="lazy" decoding="async" />
                 <div class="photo-preview-meta">
                   <code id="photo-sha-text"></code>
-                  <a id="photo-download-link" class="link-btn" download="nrco-stamped-photo.jpg">Inspect / Save JPG</a>
+                  <a id="photo-download-link" class="link-btn" download="nrco-stamped-photo.jpg">Save stamped image</a>
                 </div>
               </div>
             </div>
 
-            <button type="button" id="btn-submit-span" class="btn btn-submit card-span-full">
-              Validate &amp; Save Cable Span (Local IndexedDB)
-            </button>
+            <div class="submit-dock">
+              <button type="button" id="btn-submit-span" class="btn btn-submit">
+                Validate &amp; save cable span
+              </button>
+            </div>
           </section>
 
           <!-- SIDE TAB 2: REGISTRY & 2-KEY -->
           <section id="side-registry" class="side-panel hidden">
-            <div class="card registry-list-card">
+            <div class="form-section">
               <div class="row-between">
-                <h2 class="card-title">Registry List</h2>
-                <select id="filter-status" aria-label="Filter spans by status">
+                <h2 class="section-heading">Registered spans</h2>
+                <select id="filter-status" class="select-compact" aria-label="Filter spans by status">
                   <option value="all">All statuses</option>
                   <option value="active">Active</option>
                   <option value="pending_removal">Pending removal</option>
@@ -273,10 +323,11 @@
                 </select>
               </div>
               <div class="registry-search-row">
+                <svg class="search-icon icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
                 <input
                   id="filter-search"
                   type="search"
-                  placeholder="Search ID, cable name, or district…"
+                  placeholder="Search ID, cable name, or district"
                   autocomplete="off"
                   aria-label="Search registered cable spans"
                 />
@@ -284,19 +335,20 @@
               <div id="span-list" class="span-list"></div>
             </div>
 
-            <div id="insp-empty" class="card empty-state hidden">
-              <div class="empty-state-title">No Obstacle Selected</div>
-              <p class="hint">Select any cable from the Registry List or tap a corridor on the map to inspect its slope, photo evidence, Two-Key lifecycle, or simulate a helicopter pass.</p>
+            <div id="insp-empty" class="empty-state hidden">
+              <div class="empty-state-title">No obstacle selected</div>
+              <p class="hint">Pick a cable from the list or map to inspect details, test Two-Key removal, or simulate a pass.</p>
             </div>
 
-            <div id="inspector-card" class="card registry-insp-card hidden">
+            <div id="inspector-card" class="inspector-surface hidden">
               <div class="row-between">
-                <h2 id="insp-title" class="card-title">Span Details</h2>
+                <h2 id="insp-title" class="section-heading">Span details</h2>
                 <span id="insp-status" class="badge">active</span>
               </div>
               <div id="insp-meta" class="insp-meta"></div>
               <button type="button" id="btn-insp-simulate" class="btn btn-primary btn-full">
-                Simulate Helicopter Flight in Audit Sandbox →
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+                <span>Simulate flight in Audit Sandbox</span>
               </button>
               <div id="insp-photo-wrap" class="photo-preview-wrap hidden">
                 <img id="insp-photo-img" alt="Attached field evidence photo" loading="lazy" decoding="async" />
@@ -306,14 +358,13 @@
               </div>
 
               <div class="two-key-box">
-                <h3 class="mini-title">Two-Key Removal &amp; Verification Simulator</h3>
+                <h3 class="mini-title">Two-Key removal &amp; verification</h3>
                 <p class="hint">
-                  Switch Tier or Actor ID right here (e.g. <code>demo-pilot-a</code> → <code>demo-pilot-b</code>)
-                  to test Key #1 and Key #2 without leaving this tab.
+                  Switch actor ID (e.g. <code>demo-pilot-a</code> to <code>demo-pilot-b</code>) to test dual-key sign-off.
                 </p>
                 <div class="insp-role-controls">
                   <label class="field">
-                    <span>Active Tier</span>
+                    <span>Active tier</span>
                     <select id="insp-actor-tier">
                       <option value="tier3_public">Tier 3: Public</option>
                       <option value="tier1_aviation">Tier 1: Aviation</option>
@@ -321,7 +372,7 @@
                     </select>
                   </label>
                   <label class="field">
-                    <span>Active Actor ID</span>
+                    <span>Active actor ID</span>
                     <input id="insp-actor-id" type="text" value="demo-citizen-01" maxlength="64" autocomplete="off" />
                   </label>
                 </div>
@@ -330,50 +381,69 @@
                 <div id="insp-error" class="alert-box alert-error hidden"></div>
               </div>
 
-              <h3 class="mini-title">Audit History</h3>
-              <ul id="insp-history" class="history-list"></ul>
+              <div class="history-section">
+                <h3 class="mini-title">Audit history</h3>
+                <ul id="insp-history" class="history-list"></ul>
+              </div>
             </div>
           </section>
 
           <!-- SIDE TAB 3: EXPORTS -->
           <section id="side-exports" class="side-panel hidden">
-            <div class="card">
-              <h2 class="card-title">Cockpit EFB Exports (Zero Server)</h2>
+            <div class="form-section">
+              <h2 class="section-heading">Cockpit EFB exports</h2>
               <p class="hint">
-                Generated directly in your browser using <code>src/exporters/*</code>.
-                Synthetic fixtures are excluded by default in production exports unless enabled below.
+                Packaged directly in your browser with zero server dependency. Synthetic fixtures are excluded by default unless checked below.
               </p>
               <label class="checkbox-row">
                 <input id="exp-include-synthetic" type="checkbox" checked />
-                <span>Include synthetic demo fixtures &amp; local Phase 2a submissions (<code>"synthetic": true</code>)</span>
+                <span>Include synthetic fixtures &amp; local demo submissions</span>
               </label>
               <label class="checkbox-row">
                 <input id="exp-include-provisional" type="checkbox" checked />
-                <span>Include provisional citizen reports</span>
+                <span>Include provisional public reports</span>
               </label>
-              <div id="export-summary" class="hint"></div>
+              <div id="export-summary" class="hint mono-hint"></div>
 
               <div class="export-grid">
-                <button type="button" id="btn-exp-ffzip" class="btn btn-primary">ForeFlight Pack (.zip)</button>
-                <button type="button" id="btn-exp-geojson" class="btn btn-outline">GeoJSON (.geojson)</button>
-                <button type="button" id="btn-exp-kml" class="btn btn-outline">ForeFlight KML (.kml)</button>
-                <button type="button" id="btn-exp-csv" class="btn btn-outline">Waypoints CSV (ft)</button>
-                <button type="button" id="btn-exp-gpx" class="btn btn-outline">SkyDemon GPX (.gpx)</button>
-                <button type="button" id="btn-exp-json" class="btn btn-outline">Registry JSON (.json)</button>
+                <button type="button" id="btn-exp-ffzip" class="btn btn-primary export-btn">
+                  <span>ForeFlight Pack</span>
+                  <span class="fmt-tag fmt-tag-inv">ZIP</span>
+                </button>
+                <button type="button" id="btn-exp-geojson" class="btn btn-outline export-btn">
+                  <span>GeoJSON</span>
+                  <span class="fmt-tag">JSON</span>
+                </button>
+                <button type="button" id="btn-exp-kml" class="btn btn-outline export-btn">
+                  <span>ForeFlight KML</span>
+                  <span class="fmt-tag">KML</span>
+                </button>
+                <button type="button" id="btn-exp-csv" class="btn btn-outline export-btn">
+                  <span>Waypoints (ft)</span>
+                  <span class="fmt-tag">CSV</span>
+                </button>
+                <button type="button" id="btn-exp-gpx" class="btn btn-outline export-btn">
+                  <span>SkyDemon</span>
+                  <span class="fmt-tag">GPX</span>
+                </button>
+                <button type="button" id="btn-exp-json" class="btn btn-outline export-btn">
+                  <span>Registry Data</span>
+                  <span class="fmt-tag">JSON</span>
+                </button>
               </div>
             </div>
 
-            <div class="card">
-              <h2 class="card-title">Import &amp; Reset Local Dataset</h2>
+            <div class="form-section">
+              <h2 class="section-heading">Import &amp; local dataset</h2>
               <p class="hint">
-                Imports are parsed via <code>safeJsonParse()</code> (blocks prototype pollution &amp; oversized files) and checked by <code>validateDataset()</code>.
+                Imported files pass prototype-pollution guards and Nepal geometry validation before replacing local records.
               </p>
               <div class="export-grid">
                 <label class="btn btn-outline file-label">
                   <span>Import Registry JSON</span>
                   <input id="import-json-input" type="file" accept=".json,application/json" class="sr-only" />
                 </label>
-                <button type="button" id="btn-reset-demo" class="btn btn-danger-outline">Reset Demo Data</button>
+                <button type="button" id="btn-reset-demo" class="btn btn-danger-outline">Reset demo data</button>
               </div>
             </div>
           </section>
@@ -382,340 +452,364 @@
 
       <section id="panel-audit-sandbox" class="sandbox-workspace hidden" aria-label="Interactive Engineering Audit Sandbox">
         <!-- SLIDER CONTROL DECK -->
-        <aside class="sandbox-controls" aria-label="Engineering parameter controls">
-          <div class="card preset-card">
+        <aside class="sandbox-controls" data-lenis-prevent aria-label="Engineering parameter controls">
+          <div class="panel-block preset-card">
             <div class="row-between">
-              <h2 class="card-title">Registered Obstacles &amp; Presets</h2>
-              <button type="button" id="btn-sb-reset" class="btn btn-ghost btn-compact">Reset Baseline</button>
+              <h2 class="section-heading">Scenario &amp; obstacle</h2>
+              <button type="button" id="btn-sb-reset" class="btn btn-ghost btn-compact">Reset</button>
             </div>
             <label class="field">
-              <span>Load Obstacle from Tab 1 Map</span>
-              <select id="sb-registered-span" aria-label="Load a registered cable obstacle from Tab 1 into the simulator">
-                <option value="">Select a registered Tab 1 cable…</option>
+              <span>Load mapped obstacle</span>
+              <select id="sb-registered-span" aria-label="Load a registered cable obstacle from the map into the simulator">
+                <option value="">Select a registered cable</option>
               </select>
             </label>
             <div id="sb-loaded-span-note" class="loaded-span-note hidden"></div>
             <div class="preset-row">
               <button type="button" class="btn btn-outline btn-preset active" data-sb-preset="dolakha">Dolakha Unmarked</button>
               <button type="button" class="btn btn-outline btn-preset" data-sb-preset="dolakha_efb">Dolakha + EFB</button>
-              <button type="button" class="btn btn-outline btn-preset" data-sb-preset="double_strike">Double-Strike Climb</button>
+              <button type="button" class="btn btn-outline btn-preset" data-sb-preset="double_strike">Double-Strike</button>
               <button type="button" class="btn btn-outline btn-preset" data-sb-preset="hot_r66">Hot Day R66</button>
             </div>
           </div>
 
           <!-- Phone-only slider category tabs -->
-          <div class="mobile-slider-tabs" role="tablist" aria-label="Slider groups">
-            <button type="button" class="ms-tab active" data-sb-group="heli">Heli &amp; Weather</button>
-            <button type="button" class="ms-tab" data-sb-group="wind">Wind &amp; Gorge</button>
+          <div class="mobile-slider-tabs" role="tablist" aria-label="Parameter groups">
+            <button type="button" class="ms-tab active" data-sb-group="heli">Aircraft</button>
+            <button type="button" class="ms-tab" data-sb-group="wind">Wind &amp; Span</button>
             <button type="button" class="ms-tab" data-sb-group="rope">EFB &amp; Rope</button>
           </div>
 
           <!-- GROUP 1: 10 NEPAL HELICOPTERS + ATMOSPHERE / CLIMB PHYSICS -->
-          <div id="sb-group-heli" class="card slider-group-card" data-mobile-visible="true">
-            <h2 class="card-title">1. Nepal Helicopter &amp; Climb Physics</h2>
-            <label class="field">
-              <span>Select Helicopter Model (10 Operated in Nepal)</span>
-              <select id="sb-heli-model" aria-label="Select Nepal helicopter model"></select>
-            </label>
-            <div class="heli-preview-card">
-              <div id="sb-heli-art" class="heli-art-stage"></div>
-              <div class="heli-preview-details">
-                <div id="sb-heli-engine" class="heli-detail-strong"></div>
-                <div id="sb-heli-specs" class="heli-detail-line"></div>
-                <div id="sb-heli-ops" class="heli-detail-sub"></div>
-                <div id="sb-heli-sources" class="heli-detail-src"></div>
+          <details id="sb-group-heli" class="panel-block slider-group-card" data-mobile-visible="true" open>
+            <summary class="group-summary">
+              <span>Helicopter &amp; atmosphere</span>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="group-body">
+              <label class="field">
+                <span>Aircraft model (10 operated in Nepal)</span>
+                <select id="sb-heli-model" aria-label="Select Nepal helicopter model"></select>
+              </label>
+              <div class="heli-preview-card">
+                <div id="sb-heli-art" class="heli-art-stage"></div>
+                <div class="heli-preview-details">
+                  <div id="sb-heli-engine" class="heli-detail-strong"></div>
+                  <div id="sb-heli-specs" class="heli-detail-line"></div>
+                  <details class="heli-meta-disclosure">
+                    <summary>Nepal operators &amp; OEM sources</summary>
+                    <div id="sb-heli-ops" class="heli-detail-sub"></div>
+                    <div id="sb-heli-sources" class="heli-detail-src"></div>
+                  </details>
+                </div>
               </div>
-            </div>
 
-            <label class="slider-field">
-              <div class="slider-head"><span>Gorge altitude (MSL)</span><strong id="sb-alt-val">2,200 m</strong></div>
-              <input id="sb-alt" type="range" min="200" max="4500" step="100" value="2200" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Air temperature vs. ISA</span><strong id="sb-temp-val">ISA 0 °C</strong></div>
-              <input id="sb-temp" type="range" min="-15" max="20" step="1" value="0" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Valley fog visibility</span><strong id="sb-fog-val">100 m</strong></div>
-              <input id="sb-fog" type="range" min="40" max="500" step="10" value="100" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Airspeed (IAS)</span><strong id="sb-speed-val">100 kt IAS</strong></div>
-              <input id="sb-speed" type="range" min="60" max="135" step="5" value="100" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Operating weight (% MTOW)</span><strong id="sb-weight-val">90% MTOW</strong></div>
-              <input id="sb-weight" type="range" min="70" max="100" step="5" value="90" />
-            </label>
-          </div>
+              <label class="slider-field">
+                <div class="slider-head"><span>Gorge altitude (MSL)</span><strong id="sb-alt-val">2,200 m</strong></div>
+                <input id="sb-alt" type="range" min="200" max="4500" step="100" value="2200" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Temperature vs. ISA</span><strong id="sb-temp-val">ISA 0 °C</strong></div>
+                <input id="sb-temp" type="range" min="-15" max="20" step="1" value="0" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Valley fog visibility</span><strong id="sb-fog-val">100 m</strong></div>
+                <input id="sb-fog" type="range" min="40" max="500" step="10" value="100" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Airspeed (IAS)</span><strong id="sb-speed-val">100 kt IAS</strong></div>
+                <input id="sb-speed" type="range" min="60" max="135" step="5" value="100" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Operating weight</span><strong id="sb-weight-val">90% MTOW</strong></div>
+                <input id="sb-weight" type="range" min="70" max="100" step="5" value="90" />
+              </label>
+            </div>
+          </details>
 
           <!-- GROUP 2: VALLEY WIND, DOWNDRAFT & CABLE SPAN -->
-          <div id="sb-group-wind" class="card slider-group-card" data-mobile-visible="false">
-            <h2 class="card-title">2. Valley Wind, Downdraft &amp; Span</h2>
-            <div class="wind-dir-row">
-              <span class="wind-dir-label">Crosswind Direction</span>
-              <div class="seg-group" role="group" aria-label="Crosswind direction">
-                <button type="button" id="btn-wind-ltr" class="seg-btn active">Left → Right</button>
-                <button type="button" id="btn-wind-rtl" class="seg-btn">Right → Left</button>
+          <details id="sb-group-wind" class="panel-block slider-group-card" data-mobile-visible="false" open>
+            <summary class="group-summary">
+              <span>Valley wind, downdraft &amp; span</span>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="group-body">
+              <div class="wind-dir-row">
+                <span class="wind-dir-label">Crosswind direction</span>
+                <div class="seg-group" role="group" aria-label="Crosswind direction">
+                  <button type="button" id="btn-wind-ltr" class="seg-btn active">L to R</button>
+                  <button type="button" id="btn-wind-rtl" class="seg-btn">R to L</button>
+                </div>
               </div>
+              <label class="slider-field">
+                <div class="slider-head"><span>Crosswind speed</span><strong id="sb-wind-val">25 m/s (90 km/h)</strong></div>
+                <input id="sb-wind" type="range" min="0" max="35" step="1" value="25" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Headwind / tailwind</span><strong id="sb-along-wind-val">0 m/s calm</strong></div>
+                <input id="sb-along-wind" type="range" min="-15" max="15" step="1" value="0" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Mountain downdraft</span><strong id="sb-downdraft-val">1.5 m/s sink</strong></div>
+                <input id="sb-downdraft" type="range" min="0" max="6" step="0.5" value="1.5" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Valley span length</span><strong id="sb-span-val">500 m</strong></div>
+                <input id="sb-span" type="range" min="100" max="1000" step="25" value="500" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Bank slope ΔE (B - A)</span><strong id="sb-slope-val">0 m (level)</strong></div>
+                <input id="sb-slope" type="range" min="-250" max="250" step="10" value="0" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Tower mast extension</span><strong id="sb-mast-val">5 m</strong></div>
+                <input id="sb-mast" type="range" min="2" max="10" step="0.5" value="5" />
+              </label>
             </div>
-            <label class="slider-field">
-              <div class="slider-head"><span>Crosswind speed (V)</span><strong id="sb-wind-val">25 m/s (90 km/h)</strong></div>
-              <input id="sb-wind" type="range" min="0" max="35" step="1" value="25" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Headwind / Tailwind along flight</span><strong id="sb-along-wind-val">0 m/s calm</strong></div>
-              <input id="sb-along-wind" type="range" min="-15" max="15" step="1" value="0" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Mountain downdraft (sink)</span><strong id="sb-downdraft-val">1.5 m/s sink</strong></div>
-              <input id="sb-downdraft" type="range" min="0" max="6" step="0.5" value="1.5" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Valley span length (L)</span><strong id="sb-span-val">500 m</strong></div>
-              <input id="sb-span" type="range" min="100" max="1000" step="25" value="500" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Bank slope ΔE (Elev B − A)</span><strong id="sb-slope-val">0 m (level)</strong></div>
-              <input id="sb-slope" type="range" min="-250" max="250" step="10" value="0" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Tower mast extension (Δh)</span><strong id="sb-mast-val">5 m</strong></div>
-              <input id="sb-mast" type="range" min="2" max="10" step="0.5" value="5" />
-            </label>
-          </div>
+          </details>
 
           <!-- GROUP 3: EFB BUFFERS, STEEL ROPE & SOLAR BEACON -->
-          <div id="sb-group-rope" class="card slider-group-card" data-mobile-visible="false">
-            <h2 class="card-title">3. EFB Buffer, Haul Rope &amp; Solar</h2>
-            <label class="slider-field">
-              <div class="slider-head"><span>EFB cockpit alert radius</span><strong id="sb-efb-val">800 m</strong></div>
-              <input id="sb-efb" type="range" min="400" max="1200" step="50" value="800" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>EFB horizontal buffer</span><strong id="sb-buf-h-val">±300 m</strong></div>
-              <input id="sb-buf-h" type="range" min="100" max="600" step="25" value="300" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>EFB vertical buffer</span><strong id="sb-buf-v-val">+150 m</strong></div>
-              <input id="sb-buf-v" type="range" min="50" max="300" step="10" value="150" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Steel haul rope diameter</span><strong id="sb-rope-val">20 mm</strong></div>
-              <input id="sb-rope" type="range" min="10" max="28" step="2" value="20" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Winter Peak Sun Hours</span><strong id="sb-psh-val">2.0 h/day</strong></div>
-              <input id="sb-psh" type="range" min="1" max="5" step="0.2" value="2" />
-            </label>
-            <label class="slider-field">
-              <div class="slider-head"><span>Cloudy/snowy autonomy</span><strong id="sb-days-val">7 days</strong></div>
-              <input id="sb-days" type="range" min="3" max="14" step="1" value="7" />
-            </label>
-          </div>
+          <details id="sb-group-rope" class="panel-block slider-group-card" data-mobile-visible="false">
+            <summary class="group-summary">
+              <span>EFB buffers, haul rope &amp; solar</span>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="group-body">
+              <label class="slider-field">
+                <div class="slider-head"><span>EFB cockpit alert radius</span><strong id="sb-efb-val">800 m</strong></div>
+                <input id="sb-efb" type="range" min="400" max="1200" step="50" value="800" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>EFB horizontal buffer</span><strong id="sb-buf-h-val">±300 m</strong></div>
+                <input id="sb-buf-h" type="range" min="100" max="600" step="25" value="300" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>EFB vertical buffer</span><strong id="sb-buf-v-val">+150 m</strong></div>
+                <input id="sb-buf-v" type="range" min="50" max="300" step="10" value="150" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Steel haul rope diameter</span><strong id="sb-rope-val">20 mm</strong></div>
+                <input id="sb-rope" type="range" min="10" max="28" step="2" value="20" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Winter peak sun hours</span><strong id="sb-psh-val">2.0 h/day</strong></div>
+                <input id="sb-psh" type="range" min="1" max="5" step="0.2" value="2" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-head"><span>Cloudy autonomy</span><strong id="sb-days-val">7 days</strong></div>
+                <input id="sb-days" type="range" min="3" max="14" step="1" value="7" />
+              </label>
+            </div>
+          </details>
         </aside>
 
         <div class="sandbox-main">
-        <!-- HERO LIVE ANIMATED HIMALAYAN GORGE STAGE -->
-        <section id="sb-stage-card" class="card stage-card" aria-label="Live animated valley cable and helicopter simulation">
-          <div class="stage-top-bar">
-            <div class="stage-title-group">
-              <h2 class="card-title">Live Valley Physics Simulation</h2>
-              <span id="sb-stage-caption" class="hint">Drag any slider to watch air density, wind, fog, cables, and helicopter climb respond live.</span>
+          <!-- HERO LIVE ANIMATED HIMALAYAN GORGE STAGE -->
+          <section id="sb-stage-card" class="panel-block stage-card" aria-label="Live animated valley cable and helicopter simulation">
+            <div class="stage-top-bar">
+              <div class="stage-title-group">
+                <h2 class="section-heading">Valley flight simulation</h2>
+                <span id="sb-stage-caption" class="hint">Adjust parameters to inspect air density, wind sway, fog visibility, and climb clearance live.</span>
+              </div>
+              <div class="stage-controls">
+                <div class="seg-group" role="group" aria-label="Helicopter flight mode">
+                  <button type="button" id="btn-flight-visual" class="seg-btn active">Visual only</button>
+                  <button type="button" id="btn-flight-efb" class="seg-btn">EFB alert</button>
+                </div>
+                <div class="seg-group" role="group" aria-label="Playback controls">
+                  <button type="button" id="btn-sb-play" class="seg-btn">Pause</button>
+                  <button type="button" id="btn-sb-replay" class="seg-btn">Replay</button>
+                  <button type="button" id="btn-sb-pin" class="seg-btn pin-toggle-btn" aria-pressed="false" title="Keep simulation pinned while scrolling">Pin</button>
+                </div>
+              </div>
             </div>
-            <div class="stage-controls">
-              <div class="seg-group" role="group" aria-label="Helicopter flight mode">
-                <button type="button" id="btn-flight-visual" class="seg-btn active">Fog / Visual Only</button>
-                <button type="button" id="btn-flight-efb" class="seg-btn">EFB Alert Active</button>
+
+            <div class="stage-canvas-wrap">
+              <canvas
+                id="sb-gorge-canvas"
+                class="gorge-canvas"
+                aria-label="Animated Himalayan gorge showing orthographic Side, Top, Front, and Scenic views of wind streamlines, drifting valley fog, swaying cables, and selected Nepal helicopter climb or strike physics"
+              ></canvas>
+            </div>
+
+            <div class="stage-instrument-dock">
+              <div class="stage-camera-bar" role="group" aria-label="Orthographic camera projection">
+                <span class="stage-bar-label">Projection</span>
+                <div class="seg-group camera-seg-group">
+                  <button type="button" class="seg-btn active" data-cam-mode="scenic" aria-pressed="true">Scenic</button>
+                  <button type="button" class="seg-btn" data-cam-mode="side" aria-pressed="false">Side</button>
+                  <button type="button" class="seg-btn" data-cam-mode="top" aria-pressed="false">Top</button>
+                  <button type="button" class="seg-btn" data-cam-mode="front" aria-pressed="false">Front</button>
+                  <button type="button" class="seg-btn cam-tablet-up" data-cam-mode="dual" aria-pressed="false">2-Up</button>
+                  <button type="button" class="seg-btn cam-laptop-only" data-cam-mode="quad" aria-pressed="false">Quad 2×2</button>
+                </div>
               </div>
-              <div class="seg-group" role="group" aria-label="Playback controls">
-                <button type="button" id="btn-sb-play" class="seg-btn">Pause</button>
-                <button type="button" id="btn-sb-replay" class="seg-btn">Replay</button>
-                <button type="button" id="btn-sb-pin" class="seg-btn pin-toggle-btn" aria-pressed="false" title="Lock live valley animation to top of screen while scrolling through sliders, tables, and charts">Pin Top</button>
+
+              <div class="stage-cable-bar" role="group" aria-label="Overhead marker wire options">
+                <div class="seg-group marker-toggle-group" role="group" aria-label="Toggle upper marker cable">
+                  <button type="button" id="btn-marker-off" class="seg-btn active">Unmarked</button>
+                  <button type="button" id="btn-marker-on" class="seg-btn">Upper marker</button>
+                </div>
+                <button type="button" class="cable-chip" data-sb-cable="0">10mm Steel + Balls</button>
+                <button type="button" class="cable-chip" data-sb-cable="1">10mm Dyneema + Balls</button>
+                <button type="button" class="cable-chip" data-sb-cable="2">6mm Dyneema + Balls</button>
+                <button type="button" class="cable-chip" data-sb-cable="3">6mm Dyneema + Spinners</button>
               </div>
+            </div>
+          </section>
+
+          <!-- LIVE TELEMETRY, COMPARISON TABLE & 4 AUDITED CHARTS -->
+          <div class="sandbox-results" aria-label="Live audited calculations and engineering figures">
+            <div class="kpi-strip kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label">Density altitude</div>
+                <div id="kpi-isa-val" class="kpi-value">2,200 m DA</div>
+                <div id="kpi-isa-sub" class="kpi-sub"></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Climb rate &amp; outcome</div>
+                <div id="kpi-fog-val" class="kpi-value">4.3 m/s</div>
+                <div id="kpi-fog-sub" class="kpi-sub"></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Haul rope vs. WSPS</div>
+                <div id="kpi-wsps-val" class="kpi-value">5.82× limit</div>
+                <div id="kpi-wsps-sub" class="kpi-sub"></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Winter cliff RF beacon</div>
+                <div id="kpi-solar-val" class="kpi-value">529 Wh / 31 W</div>
+                <div id="kpi-solar-sub" class="kpi-sub"></div>
+              </div>
+            </div>
+
+            <details class="panel-block aero-strip-card" aria-label="Rotor aerodynamics and cable fluid dynamics telemetry">
+              <summary class="group-summary aero-summary">
+                <span>Rotor aerodynamics &amp; cable vortex telemetry</span>
+                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </summary>
+              <div class="aero-strip-grid">
+                <div class="aero-cell">
+                  <div class="aero-label">Rotor power &amp; blade drag</div>
+                  <div id="aero-power-val" class="aero-value"></div>
+                  <div id="aero-power-sub" class="aero-sub"></div>
+                </div>
+                <div class="aero-cell">
+                  <div class="aero-label">Crosswind crab &amp; TAS</div>
+                  <div id="aero-crab-val" class="aero-value"></div>
+                  <div id="aero-crab-sub" class="aero-sub"></div>
+                </div>
+                <div class="aero-cell">
+                  <div class="aero-label">Main steel rope wobble</div>
+                  <div id="aero-haul-val" class="aero-value"></div>
+                  <div id="aero-haul-sub" class="aero-sub"></div>
+                </div>
+                <div class="aero-cell">
+                  <div class="aero-label">Upper marker wobble</div>
+                  <div id="aero-marker-val" class="aero-value"></div>
+                  <div id="aero-marker-sub" class="aero-sub"></div>
+                </div>
+              </div>
+            </details>
+
+            <div class="panel-block">
+              <div class="row-between table-card-head">
+                <div>
+                  <h2 class="section-heading">Overhead marker cable comparison</h2>
+                  <p id="sb-table-meta" class="hint"></p>
+                </div>
+                <div class="seg-group table-mode-toggle" role="group" aria-label="Table detail level">
+                  <button type="button" id="btn-tbl-easy" class="seg-btn active">Easy read</button>
+                  <button type="button" id="btn-tbl-eng" class="seg-btn">Engineering</button>
+                </div>
+              </div>
+
+              <div id="sb-table-easy-wrap" class="table-scroll desktop-table-only" data-lenis-prevent>
+                <table class="audit-table easy-table">
+                  <thead>
+                    <tr>
+                      <th>Cable setup</th>
+                      <th>Hanging weight</th>
+                      <th>Wind push force</th>
+                      <th>Sideways swing</th>
+                      <th>Tower strain</th>
+                      <th>Takeaway</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sb-easy-tbody"></tbody>
+                </table>
+              </div>
+
+              <div id="sb-table-eng-wrap" class="table-scroll desktop-table-only hidden" data-lenis-prevent>
+                <table class="audit-table">
+                  <thead>
+                    <tr>
+                      <th>Configuration</th>
+                      <th>Mass</th>
+                      <th>Still sag</th>
+                      <th>Wind drag</th>
+                      <th>Gust H₁</th>
+                      <th>SF</th>
+                      <th>Blowout</th>
+                      <th>Swing</th>
+                      <th>Tower ΔM</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sb-marker-tbody"></tbody>
+                </table>
+              </div>
+
+              <div id="sb-marker-cards" class="mobile-cards-only"></div>
+            </div>
+
+            <div class="figure-grid">
+              <article class="panel-block figure-card">
+                <div class="row-between">
+                  <h3 class="section-heading">Figure 1: Fog visibility vs. EFB closing time</h3>
+                  <button type="button" id="btn-dl-fig1" class="btn btn-outline btn-compact">SVG</button>
+                </div>
+                <div id="sb-fig1" class="svg-stage"></div>
+              </article>
+
+              <article class="panel-block figure-card">
+                <div class="row-between">
+                  <h3 class="section-heading">Figure 2: Marker blowout &amp; tower moment</h3>
+                  <button type="button" id="btn-dl-fig2" class="btn btn-outline btn-compact">SVG</button>
+                </div>
+                <div id="sb-fig2" class="svg-stage"></div>
+              </article>
+
+              <article class="panel-block figure-card">
+                <div class="row-between">
+                  <h3 class="section-heading">Figure 3: WSPS limit vs. steel haul rope MBL</h3>
+                  <button type="button" id="btn-dl-fig3" class="btn btn-outline btn-compact">SVG</button>
+                </div>
+                <div id="sb-fig3" class="svg-stage"></div>
+              </article>
+
+              <article class="panel-block figure-card">
+                <div class="row-between">
+                  <h3 class="section-heading">Figure 4: Gorge cross-section &amp; 3D EFB buffer</h3>
+                  <button type="button" id="btn-dl-fig4" class="btn btn-outline btn-compact">SVG</button>
+                </div>
+                <div id="sb-fig4" class="svg-stage"></div>
+              </article>
+            </div>
+
+            <div class="panel-block sandbox-footer">
+              <p class="hint">
+                Equations and OEM aircraft parameters are audited in <code>docs/MITIGATION_ANALYSIS.md</code> and <code>src/physics.ts</code>.
+              </p>
+              <a
+                class="btn btn-outline btn-compact"
+                href="https://github.com/nepalcanreport977/nepal-ropeway-cable-obstacles/blob/main/docs/MITIGATION_ANALYSIS.md"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Read engineering paper
+              </a>
             </div>
           </div>
-
-          <div class="stage-camera-bar" role="group" aria-label="Orthographic camera projection">
-            <span class="stage-bar-label">View:</span>
-            <div class="seg-group camera-seg-group">
-              <button type="button" class="seg-btn active" data-cam-mode="scenic" aria-pressed="true">Scenic</button>
-              <button type="button" class="seg-btn" data-cam-mode="side" aria-pressed="false">Side (Y–Z)</button>
-              <button type="button" class="seg-btn" data-cam-mode="top" aria-pressed="false">Top (X–Y)</button>
-              <button type="button" class="seg-btn" data-cam-mode="front" aria-pressed="false">Front (X–Z)</button>
-              <button type="button" class="seg-btn cam-tablet-up" data-cam-mode="dual" aria-pressed="false">2-Up</button>
-              <button type="button" class="seg-btn cam-laptop-only" data-cam-mode="quad" aria-pressed="false">Quad 2×2</button>
-            </div>
-          </div>
-
-          <div class="stage-canvas-wrap">
-            <canvas
-              id="sb-gorge-canvas"
-              class="gorge-canvas"
-              aria-label="Animated Himalayan gorge showing orthographic Side, Top, Front, and Scenic views of wind streamlines, drifting valley fog, swaying cables, and selected Nepal helicopter climb or strike physics"
-            ></canvas>
-          </div>
-
-          <div class="stage-cable-bar" role="group" aria-label="Mounted upper marker cable options">
-            <div class="seg-group marker-toggle-group" role="group" aria-label="Toggle upper marker cable">
-              <button type="button" id="btn-marker-off" class="seg-btn active">No Marker Wire (Unmarked)</button>
-              <button type="button" id="btn-marker-on" class="seg-btn">Upper Marker ON</button>
-            </div>
-            <button type="button" class="cable-chip" data-sb-cable="0">10mm Steel + Balls</button>
-            <button type="button" class="cable-chip" data-sb-cable="1">10mm Dyneema + Balls</button>
-            <button type="button" class="cable-chip" data-sb-cable="2">6mm Dyneema + Balls</button>
-            <button type="button" class="cable-chip" data-sb-cable="3">6mm Dyneema + Spinners</button>
-          </div>
-        </section>
-
-        <!-- LIVE RESULTS, PLAIN-ENGLISH COMPARISON TABLE & 4 AUDITED CHARTS -->
-        <div class="sandbox-results" aria-label="Live audited calculations and engineering figures">
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-label">Density Altitude &amp; Air</div>
-              <div id="kpi-isa-val" class="kpi-value">2,200 m DA</div>
-              <div id="kpi-isa-sub" class="kpi-sub"></div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Net Climb Rate &amp; Outcome</div>
-              <div id="kpi-fog-val" class="kpi-value">4.3 m/s</div>
-              <div id="kpi-fog-sub" class="kpi-sub"></div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Haul Cable vs. Heli Cutter</div>
-              <div id="kpi-wsps-val" class="kpi-value">5.82× cutter limit</div>
-              <div id="kpi-wsps-sub" class="kpi-sub"></div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Winter Cliff RF Beacon</div>
-              <div id="kpi-solar-val" class="kpi-value">529 Wh / 31 W</div>
-              <div id="kpi-solar-sub" class="kpi-sub"></div>
-            </div>
-          </div>
-
-          <div class="card aero-strip-card" aria-label="Rotor aerodynamics and cable fluid dynamics telemetry">
-            <div class="aero-strip-grid">
-              <div class="aero-cell">
-                <div class="aero-label">Rotor Power &amp; Blade Friction</div>
-                <div id="aero-power-val" class="aero-value"></div>
-                <div id="aero-power-sub" class="aero-sub"></div>
-              </div>
-              <div class="aero-cell">
-                <div class="aero-label">Crosswind Crab &amp; Airspeed</div>
-                <div id="aero-crab-val" class="aero-value"></div>
-                <div id="aero-crab-sub" class="aero-sub"></div>
-              </div>
-              <div class="aero-cell">
-                <div class="aero-label">Main Steel Rope Wobble</div>
-                <div id="aero-haul-val" class="aero-value"></div>
-                <div id="aero-haul-sub" class="aero-sub"></div>
-              </div>
-              <div class="aero-cell">
-                <div class="aero-label">Upper Marker Rope Wobble</div>
-                <div id="aero-marker-val" class="aero-value"></div>
-                <div id="aero-marker-sub" class="aero-sub"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="row-between table-card-head">
-              <div>
-                <h2 class="card-title">How Different Overhead Marker Cables Compare</h2>
-                <p id="sb-table-meta" class="hint"></p>
-              </div>
-              <div class="seg-group table-mode-toggle" role="group" aria-label="Table detail level">
-                <button type="button" id="btn-tbl-easy" class="seg-btn active">Easy Read</button>
-                <button type="button" id="btn-tbl-eng" class="seg-btn">Engineering</button>
-              </div>
-            </div>
-
-            <div id="sb-table-easy-wrap" class="table-scroll desktop-table-only">
-              <table class="audit-table easy-table">
-                <thead>
-                  <tr>
-                    <th>Cable Setup</th>
-                    <th>Hanging Weight</th>
-                    <th>Wind Push Force</th>
-                    <th>Sideways Swing</th>
-                    <th>Tower Strain</th>
-                    <th>Plain Takeaway</th>
-                  </tr>
-                </thead>
-                <tbody id="sb-easy-tbody"></tbody>
-              </table>
-            </div>
-
-            <div id="sb-table-eng-wrap" class="table-scroll desktop-table-only hidden">
-              <table class="audit-table">
-                <thead>
-                  <tr>
-                    <th>Configuration</th>
-                    <th>Mass</th>
-                    <th>Still Sag</th>
-                    <th>Wind Drag</th>
-                    <th>Gust H₁</th>
-                    <th>SF</th>
-                    <th>Blowout</th>
-                    <th>Swing</th>
-                    <th>Tower ΔM</th>
-                  </tr>
-                </thead>
-                <tbody id="sb-marker-tbody"></tbody>
-              </table>
-            </div>
-
-            <div id="sb-marker-cards" class="mobile-cards-only"></div>
-          </div>
-
-          <div class="figure-grid">
-            <article class="card figure-card">
-              <div class="row-between">
-                <h3 class="card-title">Figure 1 — Fog Visibility vs. EFB Closing Time</h3>
-                <button type="button" id="btn-dl-fig1" class="btn btn-outline btn-compact">Download SVG</button>
-              </div>
-              <div id="sb-fig1" class="svg-stage"></div>
-            </article>
-
-            <article class="card figure-card">
-              <div class="row-between">
-                <h3 class="card-title">Figure 2 — Marker Cable Blowout &amp; Tower Moment</h3>
-                <button type="button" id="btn-dl-fig2" class="btn btn-outline btn-compact">Download SVG</button>
-              </div>
-              <div id="sb-fig2" class="svg-stage"></div>
-            </article>
-
-            <article class="card figure-card">
-              <div class="row-between">
-                <h3 class="card-title">Figure 3 — WSPS Limit vs. Steel Haul Rope MBL</h3>
-                <button type="button" id="btn-dl-fig3" class="btn btn-outline btn-compact">Download SVG</button>
-              </div>
-              <div id="sb-fig3" class="svg-stage"></div>
-            </article>
-
-            <article class="card figure-card">
-              <div class="row-between">
-                <h3 class="card-title">Figure 4 — Gorge Cross-Section &amp; 3D EFB Buffer</h3>
-                <button type="button" id="btn-dl-fig4" class="btn btn-outline btn-compact">Download SVG</button>
-              </div>
-              <div id="sb-fig4" class="svg-stage"></div>
-            </article>
-          </div>
-
-          <div class="card sandbox-footer">
-            <p class="hint">
-              Equations match <code>docs/MITIGATION_ANALYSIS.md</code> &amp; <code>src/physics.ts</code> (non-ISA density altitude, TAS wind triangle, helicopter excess-power climb lapse, elastic catenary cubic, and EN 12385-4 rope scaling). Aircraft specs from Airbus, Bell, Robinson, Leonardo &amp; Russian Helicopters datasheets.
-            </p>
-            <a
-              class="btn btn-outline btn-compact"
-              href="https://github.com/nepalcanreport977/nepal-ropeway-cable-obstacles/blob/main/docs/MITIGATION_ANALYSIS.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Read Full Engineering Paper on GitHub
-            </a>
-          </div>
-        </div>
         </div>
       </section>
     </div>

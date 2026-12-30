@@ -1,3 +1,5 @@
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -95,6 +97,12 @@ import {
   updateSandboxRegisteredSpans
 } from "./sandbox.js";
 import { buildBrowserZipBytes } from "./zip-browser.js";
+import {
+  animatePanelReveal,
+  animateSandboxEnter,
+  animateShellEntrance,
+  initSmoothScroll
+} from "./motion.js";
 
 // Tell MapLibre GL JS v6 where Vite emitted the self-hosted worker bundle
 setWorkerUrl(workerUrl);
@@ -262,6 +270,7 @@ function syncLayoutMode(): void {
   const sandboxOpen = !byId("panel-audit-sandbox").classList.contains("hidden");
   byId("mobile-view-bar").classList.toggle("hidden", sandboxOpen || !isPhoneLayout(activeLayout));
 
+  syncSandboxLayout(activeLayout);
   scheduleMapResize();
 }
 
@@ -278,10 +287,10 @@ function setViewPref(next: DevicePref): void {
   }, 220);
 }
 
-function showToast(message: string, kind: "ok" | "err" = "ok"): void {
+function showToast(message: string, kind: "ok" | "err" | "info" = "ok"): void {
   const el = byId<HTMLDivElement>("global-toast");
   el.textContent = message;
-  el.className = `toast ${kind === "ok" ? "toast-ok" : "toast-err"}`;
+  el.className = `toast toast-${kind}`;
   if (toastTimer !== null) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
     el.classList.add("hidden");
@@ -769,9 +778,14 @@ function switchSideTab(tab: "report" | "registry" | "exports"): void {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", String(active));
   });
-  byId("side-report").classList.toggle("hidden", tab !== "report");
-  byId("side-registry").classList.toggle("hidden", tab !== "registry");
-  byId("side-exports").classList.toggle("hidden", tab !== "exports");
+  const reportEl = byId("side-report");
+  const registryEl = byId("side-registry");
+  const exportsEl = byId("side-exports");
+  reportEl.classList.toggle("hidden", tab !== "report");
+  registryEl.classList.toggle("hidden", tab !== "registry");
+  exportsEl.classList.toggle("hidden", tab !== "exports");
+  const activePanel = tab === "report" ? reportEl : tab === "registry" ? registryEl : exportsEl;
+  animatePanelReveal(activePanel);
   if (tab === "exports") updateExportSummary();
   if (tab === "registry") void renderInspector();
 }
@@ -787,6 +801,7 @@ function switchMainTab(tab: "map-intake" | "audit-sandbox"): void {
   if (tab === "map-intake" && map) {
     window.setTimeout(scheduleMapResize, 50);
   } else if (tab === "audit-sandbox") {
+    animateSandboxEnter();
     window.setTimeout(resizeSandboxStage, 60);
   }
 }
@@ -952,6 +967,16 @@ function syncActorInputs(source: "report" | "inspector", suggestDefaultId = fals
 function updateInspectorRoleSummary(): void {
   const actor = getCurrentActor();
   byId("insp-role-summary").textContent = `Acting as: ${actor.id} (${actor.tier})`;
+  const tierShort =
+    actor.tier === "tier1_aviation"
+      ? "Tier 1 Aviation"
+      : actor.tier === "tier2_project"
+        ? "Tier 2 Project"
+        : "Tier 3 Public";
+  const disclosureLabel = document.getElementById("role-disclosure-label");
+  if (disclosureLabel) {
+    disclosureLabel.textContent = `${tierShort} · ${actor.id}`;
+  }
 }
 
 async function renderInspector(): Promise<void> {
@@ -967,7 +992,7 @@ async function renderInspector(): Promise<void> {
   emptyCard.classList.add("hidden");
   card.classList.remove("hidden");
 
-  byId("insp-title").textContent = `${span.id} — ${span.name}`;
+  byId("insp-title").textContent = `${span.id}: ${span.name}`;
   const badge = byId("insp-status");
   badge.textContent = span.status.replace("_", " ");
   badge.className = `badge badge-${span.status}`;
@@ -1286,7 +1311,7 @@ async function handleSubmitSpan(): Promise<void> {
     updateSandboxRegisteredSpans(spans);
     selectSpan(newSpan.id, true);
     switchSideTab("registry");
-    showToast(`Saved ${newSpan.id} (${newSpan.status}) locally — ready to simulate in Tab 2!`, "ok");
+    showToast(`Saved ${newSpan.id} (${newSpan.status}) locally. Ready to simulate in Flight Audit Sandbox.`, "ok");
 
     try {
       await saveSpanRecord(newSpan);
@@ -1800,7 +1825,9 @@ function wireEvents(): void {
 }
 
 async function bootstrap(): Promise<void> {
+  syncLayoutMode();
   updateNetworkBadge();
+  initSmoothScroll();
   const snapshot = await loadInitialStoreSnapshot();
   const hasIdb = snapshot.available;
   const saved = snapshot.spans;
@@ -1813,7 +1840,7 @@ async function bootstrap(): Promise<void> {
     spans = structuredClone(SAMPLE_SPANS);
   }
   selectedSpanId = spans[0]?.id ?? null;
-  byId("queue-badge").textContent = `${snapshot.photoCount} photo${snapshot.photoCount === 1 ? "" : "s"} queued`;
+  byId("queue-badge").textContent = `${snapshot.photoCount} photo${snapshot.photoCount === 1 ? "" : "s"}`;
 
   wireEvents();
   renderSpanList();
@@ -1825,13 +1852,22 @@ async function bootstrap(): Promise<void> {
   updateSandboxRegisteredSpans(spans);
   syncLayoutMode();
   initMap();
+  if (window.location.hash.startsWith("#sandbox")) {
+    switchMainTab("audit-sandbox");
+    const camMatch = /^#sandbox-(dual|quad|side|top|front|scenic)$/.exec(window.location.hash);
+    if (camMatch?.[1]) {
+      const btn = document.querySelector<HTMLButtonElement>(`[data-cam-mode="${camMatch[1]}"]`);
+      btn?.click();
+    }
+  }
+  animateShellEntrance();
   if (restoredDraft) {
     refreshDraftPreview();
     showToast("Restored in-progress cable draft from local browser storage.", "ok");
   }
 
   if (!hasIdb) {
-    showToast("IndexedDB unavailable; changes stay in memory for this tab only.", "err");
+    showToast("Browser storage unavailable; changes stay in memory for this tab only.", "info");
   }
 }
 

@@ -117,7 +117,7 @@ export const SANDBOX_PRESETS: Record<string, SandboxParams> = {
     helicopterId: "r66",
     spanM: 450,
     altitudeM: 2800,
-    elevationDiffM: 120,
+    elevationDiffM: 0,
     tempOffsetC: 15,
     windSpeedMs: 18,
     windDir: "ltr",
@@ -192,7 +192,7 @@ function applyPinVisuals(): void {
   const pinBtn = byId("btn-sb-pin");
   byId("sb-stage-card").classList.toggle("stage-pinned", stagePinned);
   pinBtn.classList.toggle("active", stagePinned);
-  pinBtn.textContent = stagePinned ? "Pinned ✓" : "Pin Top";
+  pinBtn.textContent = stagePinned ? "Pinned" : "Pin";
   pinBtn.setAttribute("aria-pressed", String(stagePinned));
 }
 
@@ -249,9 +249,9 @@ function renderHelicopterCard(heliId: HelicopterSilhouetteId): void {
   const h = getHelicopterById(heliId);
   mountSafeSvg(byId("sb-heli-art"), renderHelicopterProfileSvg(h), "heli-profile-svg");
   byId("sb-heli-engine").textContent = h.engineSummary;
-  byId("sb-heli-ops").textContent = `Nepal use: ${h.nepalOperators}`;
+  byId("sb-heli-ops").textContent = `Nepal operators: ${h.nepalOperators}`;
   byId("sb-heli-specs").textContent =
-    `Cruise ${h.cruiseSpeedKt} kt · HOGE ${h.hogeCeilingM.toLocaleString("en-US")} m · Ceiling ${h.serviceCeilingM.toLocaleString("en-US")} m · SL ROC ${h.seaLevelRocMs.toFixed(1)} m/s`;
+    `${h.cruiseSpeedKt} kt · Ceiling ${h.serviceCeilingM.toLocaleString("en-US")} m · SL ROC ${h.seaLevelRocMs.toFixed(1)} m/s`;
   byId("sb-heli-sources").textContent = `Sources: ${h.sources}`;
 }
 
@@ -592,17 +592,17 @@ function renderSandboxNow(): void {
       `Re ${Math.round(mAero.reynoldsNumber).toLocaleString("en-US")} · f₁ ${mAero.naturalFreq1Hz.toFixed(2)} Hz · Vortex ${Math.round(mAero.strouhalVortexHz)} Hz · Sc ${mAero.scrutonNumber.toFixed(0)}`;
   } else {
     byId("aero-marker-val").textContent = "Not mounted (unmarked site)";
-    byId("aero-marker-sub").textContent = "Toggle 'Upper Marker ON' to inspect marker-wire vortex & gust wobble";
+    byId("aero-marker-sub").textContent = "Switch to Upper marker to inspect marker-wire vortex & gust wobble";
   }
 
   byId("sb-table-meta").textContent =
-    `${suite.spanM} m valley · ${suite.markerCount} markers · ${suite.windSpeedMs} m/s wind · ${suite.towerExtensionM} m mast · Click any row to mount it on the live gorge`;
+    `${suite.spanM} m span · ${suite.markerCount} markers · ${suite.windSpeedMs} m/s wind · Click a row to preview`;
   renderComparisonViews(suite.entries);
 
   // 3. Update 60fps Animated Gorge Stage
   byId("sb-stage-caption").textContent = p.showMarkerCable
-    ? `${heli.shortName} · Mounted: ${plainActive.shortName} · Marker Δz=${encounter.wires.markerZ >= 0 ? "+" : ""}${encounter.wires.markerZ.toFixed(1)} m, Δy=${encounter.wires.markerY >= 0 ? "+" : ""}${encounter.wires.markerY.toFixed(1)} m`
-    : `${heli.shortName} · Unmarked ${p.ropeDiameterMm} mm steel haul / tuin rope only · DA ${Math.round(climb.densityAltitudeM).toLocaleString("en-US")} m · Net ROC ${climb.netRocMs.toFixed(1)} m/s`;
+    ? `${heli.shortName} · ${plainActive.shortName}`
+    : `${heli.shortName} · Unmarked ${p.ropeDiameterMm} mm steel haul rope`;
 
   animator?.setState({
     helicopter: heli,
@@ -721,9 +721,19 @@ function setMobileSliderGroup(next: MobileSliderGroup): void {
   document.querySelectorAll<HTMLButtonElement>("[data-sb-group]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.sbGroup === next);
   });
-  byId("sb-group-heli").dataset.mobileVisible = String(next === "heli");
-  byId("sb-group-wind").dataset.mobileVisible = String(next === "wind");
-  byId("sb-group-rope").dataset.mobileVisible = String(next === "rope");
+  const groups: Array<[MobileSliderGroup, string]> = [
+    ["heli", "sb-group-heli"],
+    ["wind", "sb-group-wind"],
+    ["rope", "sb-group-rope"]
+  ];
+  for (const [key, id] of groups) {
+    const el = byId(id);
+    const active = next === key;
+    el.dataset.mobileVisible = String(active);
+    if (active && el instanceof HTMLDetailsElement) {
+      el.open = true;
+    }
+  }
 }
 
 function setTableMode(next: TableMode): void {
@@ -754,7 +764,7 @@ export function updateSandboxRegisteredSpans(spans: readonly CableSpan[]): void 
   clearNode(sel);
   const placeholder = document.createElement("option");
   placeholder.value = "";
-  placeholder.textContent = `Select a registered Tab 1 cable (${spans.length})…`;
+  placeholder.textContent = `Select a mapped obstacle (${spans.length})`;
   sel.appendChild(placeholder);
   for (const s of spans) {
     const opt = document.createElement("option");
@@ -958,8 +968,12 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
       if (m === "scenic" || m === "side" || m === "top" || m === "front" || m === "dual" || m === "quad") {
         requestedCameraMode = m;
         syncCameraButtons();
+        animator?.resizeCanvas();
         renderSandboxNow();
-        window.setTimeout(() => animator?.resizeCanvas(), 30);
+        window.requestAnimationFrame(() => {
+          animator?.resizeCanvas();
+          renderSandboxNow();
+        });
       }
     });
   });

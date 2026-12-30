@@ -426,6 +426,7 @@ export class GorgePhysicsAnimator {
   }
 
   public setState(next: GorgeVisualState): void {
+    const camChanged = next.cameraMode !== this.target.cameraMode;
     const resetPass =
       next.flightMode !== this.target.flightMode ||
       next.helicopter.id !== this.target.helicopter.id ||
@@ -434,7 +435,10 @@ export class GorgePhysicsAnimator {
     if (resetPass) {
       this.resetFlightPass();
     }
-    if (!this.playing || this.reducedMotion) {
+    if (camChanged) {
+      this.resizeCanvas();
+      this.drawFrame();
+    } else if (!this.playing || this.reducedMotion) {
       this.snapSmooth();
       this.drawFrame();
     }
@@ -896,9 +900,9 @@ export class GorgePhysicsAnimator {
     const barH = isCompact ? 20 : 24;
     const usableH = h - barH;
     let mode = this.target.cameraMode;
-    // Safety guard if canvas is too narrow for multi-pane
-    if (w < 480 && (mode === "quad" || mode === "dual")) mode = "side";
-    if (w < 680 && mode === "quad") mode = "dual";
+    // Safety guard only when canvas is extremely narrow
+    if (w < 300 && (mode === "quad" || mode === "dual")) mode = "side";
+    if (w < 440 && mode === "quad") mode = "dual";
 
     ctx.fillStyle = "#0f172a";
     ctx.fillRect(0, 0, w, h);

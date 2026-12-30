@@ -5,3 +5,6 @@ coverage/
 *.log
 .DS_Store
 .env
+docs/CODEBASE_MAP.md
+AGY_ALWAYS_LOAD.md
+UNSLOP_TOOLKIT.md
