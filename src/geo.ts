@@ -1,4 +1,4 @@
-import type { AnchorPoint, CableSpan } from "./types.js";
+import type { AnchorPoint, CableSpan, WireCategory } from "./types.js";
 
 const EARTH_RADIUS_M = 6_371_008.8;
 const DEG_TO_RAD = Math.PI / 180;
@@ -8,6 +8,19 @@ const FEET_PER_METER = 3.28084;
 export interface LatLon {
   lat: number;
   lon: number;
+}
+
+export interface SpanSlopeMetrics {
+  /** Horizontal Haversine distance between anchors (m) */
+  horizontalLengthM: number;
+  /** True 3D straight-line chord distance sqrt(Lh^2 + dH^2) (m) */
+  chordLengthM: number;
+  /** Elevation difference elev_b - elev_a (m), undefined if either bank lacks elevation */
+  deltaElevM?: number;
+  /** Signed inclination angle atan(dH / Lh) in degrees (+ = Bank B higher, - = Bank A higher) */
+  slopeDeg: number;
+  /** Mid-span reference elevation MSL (m), undefined if both banks lack elevation */
+  midElevationM?: number;
 }
 
 export function haversineDistanceM(a: LatLon, b: LatLon): number {
@@ -20,6 +33,51 @@ export function haversineDistanceM(a: LatLon, b: LatLon): number {
   const sinLon = Math.sin(dLon / 2);
   const h = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLon * sinLon;
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export function computeSpanSlopeMetrics(a: AnchorPoint, b: AnchorPoint): SpanSlopeMetrics {
+  const horizontalLengthM = haversineDistanceM(a, b);
+  const hasA = typeof a.elev_m === "number" && Number.isFinite(a.elev_m);
+  const hasB = typeof b.elev_m === "number" && Number.isFinite(b.elev_m);
+
+  if (hasA && hasB) {
+    const deltaElevM = b.elev_m! - a.elev_m!;
+    const chordLengthM = Math.hypot(horizontalLengthM, deltaElevM);
+    const slopeDeg =
+      horizontalLengthM > 0.01 ? Math.atan2(deltaElevM, horizontalLengthM) * RAD_TO_DEG : 0;
+    const midElevationM = (a.elev_m! + b.elev_m!) / 2;
+    return {
+      horizontalLengthM,
+      chordLengthM,
+      deltaElevM,
+      slopeDeg,
+      midElevationM
+    };
+  }
+
+  const midElevationM = hasA ? a.elev_m : hasB ? b.elev_m : undefined;
+  return {
+    horizontalLengthM,
+    chordLengthM: horizontalLengthM,
+    deltaElevM: undefined,
+    slopeDeg: 0,
+    midElevationM
+  };
+}
+
+export function inferRopeDiameterForCategory(category: WireCategory): number {
+  switch (category) {
+    case "tuin":
+      return 12;
+    case "zipline":
+      return 16;
+    case "material_ropeway":
+      return 20;
+    case "transmission_span":
+      return 24;
+    default:
+      return 18;
+  }
 }
 
 export function initialBearingDeg(a: LatLon, b: LatLon): number {

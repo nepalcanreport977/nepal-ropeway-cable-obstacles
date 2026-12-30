@@ -1442,3 +1442,158 @@ body[data-active-layout="phone"] .aero-strip-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 7px;
 }
+
+
+/* =========================================================
+   v0.7.0 SKELETON LOADERS, CIRCUIT BREAKER, EMPTY STATES & ZERO-CLS
+   ========================================================= */
+.map-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.skeleton-shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(226, 232, 240, 0) 100%
+  );
+  background-size: 200% 100%;
+  animation: nrcoShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes nrcoShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.skeleton-label {
+  position: relative;
+  z-index: 1;
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 6px;
+}
+
+.map-circuit-banner {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 46px;
+  z-index: 12;
+  background: rgba(120, 53, 15, 0.94);
+  color: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+}
+
+.circuit-actions {
+  display: inline-flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-banner-action {
+  appearance: none;
+  border: 1px solid #fcd34d;
+  background: #f59e0b;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.registry-search-row {
+  display: flex;
+  width: 100%;
+}
+
+.registry-search-row input[type="search"] {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12.5px;
+  font-family: inherit;
+  color: var(--ink);
+  background: #ffffff;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: #f9fafb;
+}
+
+.empty-state-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.btn-full {
+  width: 100%;
+  justify-content: center;
+}
+
+.loaded-span-note {
+  font-size: 11px;
+  font-weight: 600;
+  color: #065f46;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 5px;
+  padding: 6px 8px;
+  line-height: 1.35;
+}
+
+/* Zero Cumulative Layout Shift (CLS) aspect-ratio locks */
+.heli-art-stage {
+  aspect-ratio: 240 / 84;
+  background: #e0f2fe;
+}
+
+.svg-stage {
+  aspect-ratio: 880 / 485;
+}
+
+#sb-fig2.svg-stage { aspect-ratio: 960 / 515; }
+#sb-fig3.svg-stage { aspect-ratio: 780 / 455; }
+#sb-fig4.svg-stage { aspect-ratio: 880 / 500; }
+
+body[data-active-layout="phone"] .registry-search-row input[type="search"] {
+  font-size: 16px;
+  min-height: 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer { animation: none; }
+}

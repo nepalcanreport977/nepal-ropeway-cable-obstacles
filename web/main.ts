@@ -25,7 +25,7 @@ import { exportSkyDemonGpx } from "../src/exporters/skydemon.js";
 import {
   buildCorridorPolygon,
   clearanceCeilingMeters,
-  haversineDistanceM,
+  computeSpanSlopeMetrics,
   initialBearingDeg,
   metersToFeet,
   midpoint
@@ -54,9 +54,8 @@ import { stampPhotoWithCoordinates, type StampedPhotoResult } from "./camera-sta
 import {
   clearLocalDatabase,
   countQueuedPhotos,
-  isIndexedDbAvailable,
+  loadInitialStoreSnapshot,
   loadPhotoRecord,
-  loadSavedSpans,
   replaceSavedSpans,
   savePhotoRecord,
   saveSpanRecord
@@ -81,7 +80,20 @@ import {
   saveDraftToStorage,
   type DraftFormState
 } from "./draft-state.js";
-import { initAuditSandbox, resizeSandboxStage, setSandboxVisibility, syncSandboxLayout } from "./sandbox.js";
+import {
+  CircuitBreaker,
+  debounce,
+  filterSpans,
+  MemoizedSpanGeoJson
+} from "./resilience.js";
+import {
+  initAuditSandbox,
+  loadSpanIntoSandbox,
+  resizeSandboxStage,
+  setSandboxVisibility,
+  syncSandboxLayout,
+  updateSandboxRegisteredSpans
+} from "./sandbox.js";
 import { buildBrowserZipBytes } from "./zip-browser.js";
 
 // Tell MapLibre GL JS v6 where Vite emitted the self-hosted worker bundle
@@ -166,6 +178,9 @@ let paneBeforePick: MobilePane | null = null;
 let mapResizeRaf: number | null = null;
 let mapResizeObserver: ResizeObserver | null = null;
 let inspectorRenderSeq = 0;
+let registrySearchQuery = "";
+const geoJsonCache = new MemoizedSpanGeoJson();
+const tileCircuitBreaker = new CircuitBreaker({ failureThreshold: 3, cooldownMs: 15_000 });
 let pendingFlyTo: { center: [number, number]; zoom: number } | null = null;
 
 // Typed DOM lookup helper
@@ -594,7 +609,7 @@ function refreshMapSources(): void {
   if (!map || !mapReady) return;
   const obs = map.getSource("obstacles") as GeoJSONSource | undefined;
   if (obs) {
-    void obs.setData(exportGeoJson(spans, getExportOptions()) as unknown as GeoJsonData);
+    void obs.setData(geoJsonCache.get(spans, getExportOptions()) as unknown as GeoJsonData);
   }
   const pts = map.getSource("obstacle-points") as GeoJSONSource | undefined;
   if (pts) {
@@ -653,8 +668,13 @@ function updateDraftMetricsAndDuplicates(a: AnchorPoint | null, b: AnchorPoint |
     return;
   }
 
-  const lenM = Math.round(haversineDistanceM(a, b));
+  const slope = computeSpanSlopeMetrics(a, b);
+  const lenM = Math.round(slope.horizontalLengthM);
   const brg = Math.round(initialBearingDeg(a, b));
+  const slopeSuffix =
+    slope.deltaElevM !== undefined && Math.abs(slope.deltaElevM) >= 1
+      ? ` · Chord ${Math.round(slope.chordLengthM)} m (Slope ${slope.slopeDeg >= 0 ? "+" : ""}${slope.slopeDeg.toFixed(1)}°, ΔE ${slope.deltaElevM > 0 ? "+" : ""}${Math.round(slope.deltaElevM)} m)`
+      : "";
   const bufH = parseBufferInput(byId<HTMLInputElement>("in-buf-h"), 300);
   const bufV = parseBufferInput(byId<HTMLInputElement>("in-buf-v"), 150);
   const maxElev = [a.elev_m, b.elev_m].filter(
@@ -667,7 +687,7 @@ function updateDraftMetricsAndDuplicates(a: AnchorPoint | null, b: AnchorPoint |
 
   metricsEl.classList.remove("hidden");
   metricsEl.appendChild(
-    makeEl("div", "", `Span: ${lenM} m | Bearing A→B: ${brg}° | Buffer: ±${bufH} m H / +${bufV} m V`)
+    makeEl("div", "", `Span: ${lenM} m${slopeSuffix} | Bearing A→B: ${brg}° | Buffer: ±${bufH} m H / +${bufV} m V`)
   );
   const modeLabel =
     resolveCaptureMethod(anchorACapturedViaGps, anchorBCapturedViaGps) === "dual_gps"
@@ -824,10 +844,30 @@ function renderSpanList(): void {
   const container = byId<HTMLDivElement>("span-list");
   clearNode(container);
   const filter = byId<HTMLSelectElement>("filter-status").value;
-  const list = spans.filter((s) => filter === "all" || s.status === filter);
+  const list = filterSpans(spans, filter, registrySearchQuery);
 
   if (list.length === 0) {
-    container.appendChild(makeEl("p", "hint", "No spans match this status filter."));
+    const empty = makeEl("div", "empty-state");
+    empty.appendChild(makeEl("div", "empty-state-title", "No matching cable spans"));
+    empty.appendChild(
+      makeEl(
+        "p",
+        "hint",
+        registrySearchQuery.trim()
+          ? `No obstacles match "${registrySearchQuery.trim()}" under this status filter.`
+          : "No spans match this status filter yet."
+      )
+    );
+    const resetBtn = makeEl("button", "btn btn-outline btn-compact", "Reset Search & Filters");
+    resetBtn.type = "button";
+    resetBtn.addEventListener("click", () => {
+      byId<HTMLSelectElement>("filter-status").value = "all";
+      byId<HTMLInputElement>("filter-search").value = "";
+      registrySearchQuery = "";
+      renderSpanList();
+    });
+    empty.appendChild(resetBtn);
+    container.appendChild(empty);
     return;
   }
 
@@ -839,10 +879,15 @@ function renderSpanList(): void {
     top.appendChild(makeEl("span", `badge badge-${s.status}`, s.status.replace("_", " ")));
     btn.appendChild(top);
     btn.appendChild(makeEl("div", "span-item-name", s.name));
-    const lenM = Math.round(haversineDistanceM(s.anchor_a, s.anchor_b));
+    const slope = computeSpanSlopeMetrics(s.anchor_a, s.anchor_b);
+    const lenM = Math.round(slope.horizontalLengthM);
     const ceilM = clearanceCeilingMeters(s);
     const ceilStr = ceilM !== undefined ? `${metersToFeet(ceilM)} ft MSL` : "Elev TBD";
-    btn.appendChild(makeEl("div", "span-item-sub", `${s.district} · ${lenM} m · ${ceilStr}`));
+    const slopeStr =
+      slope.deltaElevM !== undefined && Math.abs(slope.deltaElevM) >= 5
+        ? ` · ${slope.slopeDeg >= 0 ? "+" : ""}${slope.slopeDeg.toFixed(1)}°`
+        : "";
+    btn.appendChild(makeEl("div", "span-item-sub", `${s.district} · ${lenM} m${slopeStr} · ${ceilStr}`));
     btn.addEventListener("click", () => selectSpan(s.id, true));
     container.appendChild(btn);
   }
@@ -853,16 +898,27 @@ function applyTransition(spanId: string, fn: (span: CableSpan, actor: Actor) => 
   if (idx < 0) return;
   const errBox = byId<HTMLDivElement>("insp-error");
   errBox.classList.add("hidden");
+  const previous = spans[idx]!;
   try {
-    const updated = fn(spans[idx]!, getCurrentActor());
+    const updated = fn(previous, getCurrentActor());
     spans[idx] = updated;
-    void saveSpanRecord(updated).catch(() => {
-      showToast("Saved in memory only (IndexedDB write blocked).", "err");
-    });
     refreshMapSources();
     renderSpanList();
+    updateExportSummary();
+    updateSandboxRegisteredSpans(spans);
     void renderInspector();
     showToast(`${updated.id} → ${updated.status.toUpperCase()}`, "ok");
+
+    void saveSpanRecord(updated).catch(() => {
+      const rollbackIdx = spans.findIndex((s) => s.id === spanId);
+      if (rollbackIdx >= 0) spans[rollbackIdx] = previous;
+      refreshMapSources();
+      renderSpanList();
+      updateExportSummary();
+      updateSandboxRegisteredSpans(spans);
+      void renderInspector();
+      showToast("Storage write failed — rolled back lifecycle change.", "err");
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Lifecycle action rejected.";
     errBox.textContent = msg;
@@ -901,11 +957,14 @@ function updateInspectorRoleSummary(): void {
 async function renderInspector(): Promise<void> {
   const renderSeq = ++inspectorRenderSeq;
   const card = byId<HTMLDivElement>("inspector-card");
+  const emptyCard = byId<HTMLDivElement>("insp-empty");
   const span = spans.find((s) => s.id === selectedSpanId);
   if (!span) {
     card.classList.add("hidden");
+    emptyCard.classList.remove("hidden");
     return;
   }
+  emptyCard.classList.add("hidden");
   card.classList.remove("hidden");
 
   byId("insp-title").textContent = `${span.id} — ${span.name}`;
@@ -915,12 +974,17 @@ async function renderInspector(): Promise<void> {
 
   const meta = byId<HTMLDivElement>("insp-meta");
   clearNode(meta);
-  const lenM = Math.round(haversineDistanceM(span.anchor_a, span.anchor_b));
+  const slope = computeSpanSlopeMetrics(span.anchor_a, span.anchor_b);
+  const lenM = Math.round(slope.horizontalLengthM);
   const ceilM = clearanceCeilingMeters(span);
+  const slopeText =
+    slope.deltaElevM !== undefined
+      ? `${slope.slopeDeg >= 0 ? "+" : ""}${slope.slopeDeg.toFixed(1)}° (Chord ${Math.round(slope.chordLengthM)} m, ΔE ${slope.deltaElevM > 0 ? "+" : ""}${Math.round(slope.deltaElevM)} m)`
+      : "Unknown (add both bank elevations)";
   const fields: Array<[string, string]> = [
     ["District", span.district],
     ["Category", span.category],
-    ["Length", `${lenM} m`],
+    ["Span & Slope", `${lenM} m H · ${slopeText}`],
     ["Ceiling", ceilM !== undefined ? `${metersToFeet(ceilM)} ft (${ceilM} m)` : "Unknown"],
     ["Buffers", `±${span.buffer_horizontal_m} m H / +${span.buffer_vertical_m} m V`],
     ["Capture", span.capture_method],
@@ -1141,11 +1205,13 @@ async function handlePhotoSelected(file: File): Promise<void> {
     stagedPhotoUrl = URL.createObjectURL(result.blob);
 
     byId<HTMLImageElement>("photo-preview-img").src = stagedPhotoUrl;
-    byId<HTMLElement>("photo-sha-text").textContent = `SHA-256: ${result.sha256.slice(0, 20)}… (${Math.round(result.sizeBytes / 1024)} KB)`;
-    byId<HTMLAnchorElement>("photo-download-link").href = stagedPhotoUrl;
+    byId<HTMLElement>("photo-sha-text").textContent = `SHA-256: ${result.sha256.slice(0, 20)}… (${result.extension.toUpperCase()}, ${Math.round(result.sizeBytes / 1024)} KB)`;
+    const dlLink = byId<HTMLAnchorElement>("photo-download-link");
+    dlLink.href = stagedPhotoUrl;
+    dlLink.download = `nrco-stamped-${Date.now()}.${result.extension}`;
     byId("photo-preview-wrap").classList.remove("hidden");
-    status.textContent = `Stamped: ${result.stampLine}`;
-    showToast("Photo stamped below image pixels & device EXIF stripped.", "ok");
+    status.textContent = `Stamped (${result.extension.toUpperCase()}): ${result.stampLine}`;
+    showToast(`Photo encoded to compact ${result.extension.toUpperCase()}, stamped & EXIF stripped.`, "ok");
   } catch (err) {
     stagedPhoto = null;
     byId("photo-preview-wrap").classList.add("hidden");
@@ -1211,26 +1277,40 @@ async function handleSubmitSpan(): Promise<void> {
       throw new LifecycleError(errors.map((e) => e.message).join(" | "));
     }
 
+    const photoToSave = stagedPhoto;
     spans.unshift(newSpan);
-    await saveSpanRecord(newSpan);
-    if (stagedPhoto) {
-      await savePhotoRecord({
-        spanId: newSpan.id,
-        sha256: stagedPhoto.sha256,
-        stampLine: stagedPhoto.stampLine,
-        blob: stagedPhoto.blob,
-        savedAt: nowIso,
-        syncState: "local_only_offline_queue"
-      });
-    }
-
     clearDraftForm();
-    await updateQueueBadge();
     refreshMapSources();
     renderSpanList();
+    updateExportSummary();
+    updateSandboxRegisteredSpans(spans);
     selectSpan(newSpan.id, true);
     switchSideTab("registry");
-    showToast(`Saved ${newSpan.id} (${newSpan.status}) locally.`, "ok");
+    showToast(`Saved ${newSpan.id} (${newSpan.status}) locally — ready to simulate in Tab 2!`, "ok");
+
+    try {
+      await saveSpanRecord(newSpan);
+      if (photoToSave) {
+        await savePhotoRecord({
+          spanId: newSpan.id,
+          sha256: photoToSave.sha256,
+          stampLine: photoToSave.stampLine,
+          blob: photoToSave.blob,
+          savedAt: nowIso,
+          syncState: "local_only_offline_queue"
+        });
+      }
+      await updateQueueBadge();
+    } catch {
+      spans = spans.filter((s) => s.id !== newSpan.id);
+      selectedSpanId = spans[0]?.id ?? null;
+      refreshMapSources();
+      renderSpanList();
+      updateExportSummary();
+      updateSandboxRegisteredSpans(spans);
+      void renderInspector();
+      showToast("IndexedDB write failed — rolled back new obstacle.", "err");
+    }
   } catch (err) {
     showToast(err instanceof Error ? err.message : "Could not save span.", "err");
   }
@@ -1332,6 +1412,7 @@ async function handleImportJson(file: File): Promise<void> {
     renderSpanList();
     void renderInspector();
     updateExportSummary();
+    updateSandboxRegisteredSpans(spans);
     showToast(`Imported ${spans.length} validated span(s) (${report.warnings.length} warning(s)).`, "ok");
   } catch (err) {
     showToast(err instanceof Error ? err.message : "JSON import rejected.", "err");
@@ -1368,11 +1449,41 @@ function initMap(): void {
     map.addControl(new NavigationControl({ visualizePitch: false }), "top-right");
     map.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
 
+    const hideMapSkeleton = () => {
+      byId("map-skeleton").classList.add("hidden");
+    };
+    const updateCircuitBanner = () => {
+      const banner = byId("map-circuit-banner");
+      const text = byId("map-circuit-text");
+      if (tileCircuitBreaker.getState() === "OPEN") {
+        const secs = Math.max(1, Math.ceil(tileCircuitBreaker.getRemainingCooldownMs() / 1000));
+        const altLabel = currentBasemap === "sat" ? "OSM Street" : "Satellite";
+        text.textContent = `Basemap tiles paused (${tileCircuitBreaker.getFailureCount()} errors, retry in ${secs}s). Try ${altLabel} or keep using offline tools.`;
+        byId("btn-circuit-switch").textContent = `Switch to ${altLabel}`;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    };
+
     map.on("load", () => {
       mapReady = true;
+      hideMapSkeleton();
+      tileCircuitBreaker.recordSuccess();
+      updateCircuitBanner();
       if (map) attachObstacleLayers(map);
       refreshDraftPreview();
       scheduleMapResize();
+    });
+
+    map.on("idle", () => {
+      if (mapReady) {
+        hideMapSkeleton();
+        if (tileCircuitBreaker.getState() === "HALF_OPEN") {
+          tileCircuitBreaker.recordSuccess();
+          updateCircuitBanner();
+        }
+      }
     });
 
     for (const interactiveLayer of ["obstacle-dots", "obstacle-wires", "obstacle-corridors-fill"]) {
@@ -1386,9 +1497,15 @@ function initMap(): void {
 
     map.on("error", (ev) => {
       if (ev.error instanceof GPUInitializationError) {
+        hideMapSkeleton();
         fallback.classList.remove("hidden");
         fallback.textContent =
           "WebGL2 context was lost or could not be restored. You can continue using the sidebar to log coordinates, stamp photos, and export EFB files.";
+        return;
+      }
+      if (tileCircuitBreaker.recordFailure() === "OPEN") {
+        hideMapSkeleton();
+        updateCircuitBanner();
       }
     });
 
@@ -1436,6 +1553,7 @@ function initMap(): void {
       mapResizeObserver.observe(byId("map"));
     }
   } catch (err) {
+    byId("map-skeleton").classList.add("hidden");
     fallback.classList.remove("hidden");
     fallback.textContent =
       err instanceof GPUInitializationError
@@ -1447,11 +1565,15 @@ function initMap(): void {
 function setBasemap(next: BasemapKey): void {
   if (currentBasemap === next || !map) return;
   currentBasemap = next;
+  tileCircuitBreaker.reset();
+  byId("map-circuit-banner").classList.add("hidden");
+  byId("map-skeleton").classList.remove("hidden");
   byId("btn-base-sat").classList.toggle("active", next === "sat");
   byId("btn-base-osm").classList.toggle("active", next === "osm");
   mapReady = false;
   map.once("style.load", () => {
     mapReady = true;
+    byId("map-skeleton").classList.add("hidden");
     if (map) attachObstacleLayers(map);
   });
   map.setStyle(BASEMAP_STYLES[next]);
@@ -1542,6 +1664,38 @@ function wireEvents(): void {
 
   byId("btn-submit-span").addEventListener("click", () => void handleSubmitSpan());
   byId<HTMLSelectElement>("filter-status").addEventListener("change", () => renderSpanList());
+  const debouncedRegistrySearch = debounce((q: string) => {
+    registrySearchQuery = q;
+    renderSpanList();
+  }, 150);
+  byId<HTMLInputElement>("filter-search").addEventListener("input", (ev) => {
+    debouncedRegistrySearch((ev.target as HTMLInputElement).value);
+  });
+
+  byId("btn-insp-simulate").addEventListener("click", () => {
+    const span = spans.find((s) => s.id === selectedSpanId);
+    if (!span) return;
+    loadSpanIntoSandbox(span);
+    switchMainTab("audit-sandbox");
+    showToast(`Loaded ${span.id} into Engineering Audit Sandbox.`, "ok");
+  });
+
+  byId("btn-circuit-switch").addEventListener("click", () => {
+    setBasemap(currentBasemap === "sat" ? "osm" : "sat");
+  });
+  byId("btn-circuit-retry").addEventListener("click", () => {
+    tileCircuitBreaker.reset();
+    byId("map-circuit-banner").classList.add("hidden");
+    if (map) {
+      byId("map-skeleton").classList.remove("hidden");
+      map.once("style.load", () => {
+        mapReady = true;
+        byId("map-skeleton").classList.add("hidden");
+        if (map) attachObstacleLayers(map);
+      });
+      map.setStyle(BASEMAP_STYLES[currentBasemap]);
+    }
+  });
 
   byId<HTMLInputElement>("exp-include-synthetic").addEventListener("change", () => {
     refreshMapSources();
@@ -1647,10 +1801,10 @@ function wireEvents(): void {
 
 async function bootstrap(): Promise<void> {
   updateNetworkBadge();
-  const hasIdb = await isIndexedDbAvailable();
-  const saved = await loadSavedSpans();
+  const snapshot = await loadInitialStoreSnapshot();
+  const hasIdb = snapshot.available;
+  const saved = snapshot.spans;
   if (saved.length > 0) {
-    // Merge saved overrides on top of bundled synthetic fixtures
     const byIdMap = new Map<string, CableSpan>();
     for (const s of SAMPLE_SPANS) byIdMap.set(s.id, structuredClone(s));
     for (const s of saved) byIdMap.set(s.id, s);
@@ -1659,8 +1813,8 @@ async function bootstrap(): Promise<void> {
     spans = structuredClone(SAMPLE_SPANS);
   }
   selectedSpanId = spans[0]?.id ?? null;
+  byId("queue-badge").textContent = `${snapshot.photoCount} photo${snapshot.photoCount === 1 ? "" : "s"} queued`;
 
-  await updateQueueBadge();
   wireEvents();
   renderSpanList();
   void renderInspector();
@@ -1668,6 +1822,7 @@ async function bootstrap(): Promise<void> {
   const restoredDraft = restoreSavedDraftIfPresent();
   syncActorInputs("report", false);
   initAuditSandbox(triggerDownload);
+  updateSandboxRegisteredSpans(spans);
   syncLayoutMode();
   initMap();
   if (restoredDraft) {

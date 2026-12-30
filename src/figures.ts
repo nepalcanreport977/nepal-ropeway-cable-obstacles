@@ -38,6 +38,7 @@ export interface FogVsEfbFigureOptions {
 export interface MarkerCableFigureOptions {
   spanM?: number;
   altitudeM?: number;
+  elevationDiffM?: number;
   tempOffsetC?: number;
   windSpeedMs?: number;
   towerExtensionM?: number;
@@ -54,6 +55,7 @@ export interface GorgeCrossSectionOptions {
   towerExtensionM?: number;
   ropeDiameterMm?: number;
   showMarkerCable?: boolean;
+  elevationDiffM?: number;
 }
 
 export interface MarkerCableSuiteEntry {
@@ -495,6 +497,7 @@ export function evaluateMarkerCableSuite(opts: MarkerCableFigureOptions = {}): {
 } {
   const spanM = Math.max(100, Math.min(1500, Math.round(opts.spanM ?? 500)));
   const altitudeM = Math.max(100, Math.min(5500, Math.round(opts.altitudeM ?? 2200)));
+  const elevationDiffM = Math.max(-350, Math.min(350, Math.round(opts.elevationDiffM ?? 0)));
   const tempOffsetC = Math.max(-25, Math.min(35, Math.round(opts.tempOffsetC ?? 0)));
   const windSpeedMs = Math.max(0, Math.min(45, Math.round(opts.windSpeedMs ?? 25)));
   const towerExtensionM = Math.max(1, Math.min(15, Number((opts.towerExtensionM ?? 5).toFixed(1))));
@@ -509,6 +512,7 @@ export function evaluateMarkerCableSuite(opts: MarkerCableFigureOptions = {}): {
       ...cfg,
       spanM,
       altitudeM,
+      elevationDiffM,
       tempOffsetC,
       markerCount,
       windSpeedMs,
@@ -533,6 +537,7 @@ export function evaluateMarkerCableSuite(opts: MarkerCableFigureOptions = {}): {
 export function renderMarkerCableMechanicsSvg(opts: MarkerCableFigureOptions = {}): string {
   const suite = evaluateMarkerCableSuite(opts);
   const { spanM, altitudeM, windSpeedMs, towerExtensionM, markerCount, actualSpacingM, entries } = suite;
+  const elevationDiffM = Math.max(-350, Math.min(350, Math.round(opts.elevationDiffM ?? 0)));
   const tempOffsetC = Math.max(-25, Math.min(35, Math.round(opts.tempOffsetC ?? 0)));
   const atm = isaAtmosphere(altitudeM, tempOffsetC);
 
@@ -547,7 +552,7 @@ export function renderMarkerCableMechanicsSvg(opts: MarkerCableFigureOptions = {
     svgText(
       24,
       49,
-      `${spanM} m gorge span at ${altitudeM.toLocaleString("en-US")} m MSL (${tempOffsetC === 0 ? "ISA" : `ISA${tempOffsetC > 0 ? `+${tempOffsetC}` : tempOffsetC}°C`} ρ = ${atm.densityKgM3.toFixed(4)} kg/m³), ${markerCount} markers (${actualSpacingM.toFixed(2)} m spacing), Δh = ${towerExtensionM} m tower extension`,
+      `${spanM} m gorge span${Math.abs(elevationDiffM) >= 5 ? ` (ΔE ${elevationDiffM > 0 ? `+${elevationDiffM}` : elevationDiffM} m)` : ""} at ${altitudeM.toLocaleString("en-US")} m MSL (${tempOffsetC === 0 ? "ISA" : `ISA${tempOffsetC > 0 ? `+${tempOffsetC}` : tempOffsetC}°C`} ρ = ${atm.densityKgM3.toFixed(4)} kg/m³), ${markerCount} markers (${actualSpacingM.toFixed(2)} m spacing), Δh = ${towerExtensionM} m tower extension`,
       "subtitle"
     )
   );
@@ -573,6 +578,7 @@ export function renderMarkerCableMechanicsSvg(opts: MarkerCableFigureOptions = {
         ...cfg,
         spanM,
         altitudeM,
+        elevationDiffM,
         tempOffsetC,
         markerCount,
         windSpeedMs: v,
@@ -1039,8 +1045,10 @@ export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}):
   );
 
   // Valley slopes and river floor
+  const elevDiff = Math.max(-250, Math.min(250, Math.round(opts.elevationDiffM ?? 0)));
+  const slopeShiftPx = elevDiff === 0 ? 0 : Math.round((elevDiff / 250) * 32);
   parts.push(
-    `  <polygon points="${fx0},256 186,266 268,324 385,404 495,404 612,304 688,238 ${fx1},214 ${fx1},${fy1} ${fx0},${fy1}" fill="#e5e7eb" stroke="#6b7280" stroke-width="1.4" />`
+    `  <polygon points="${fx0},${256 + slopeShiftPx} 186,${266 + slopeShiftPx} 268,${324 + Math.round(slopeShiftPx * 0.5)} 385,404 495,404 612,${304 - Math.round(slopeShiftPx * 0.5)} 688,${238 - slopeShiftPx} ${fx1},${214 - slopeShiftPx} ${fx1},${fy1} ${fx0},${fy1}" fill="#e5e7eb" stroke="#6b7280" stroke-width="1.4" />`
   );
   parts.push(
     `  <path d="M 385,404 Q 440,416 495,404 L 495,${fy1} L 385,${fy1} Z" fill="#bfdbfe" stroke="${PALETTE.blue}" stroke-width="1" />`
@@ -1049,9 +1057,9 @@ export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}):
 
   // Anchor A (left bank)
   const ax = 196;
-  const aBaseY = 266;
-  const aHubY = 240;
-  const aTopY = 204;
+  const aBaseY = 266 + slopeShiftPx;
+  const aHubY = aBaseY - 26;
+  const aTopY = aHubY - 36;
   parts.push(
     `  <rect x="${ax - 6}" y="${aHubY}" width="12" height="${aBaseY - aHubY}" fill="#4b5563" stroke="#111827" stroke-width="1" />`
   );
@@ -1065,9 +1073,9 @@ export function renderGorgeCrossSectionSvg(opts: GorgeCrossSectionOptions = {}):
 
   // Anchor B (right bank)
   const bx = 682;
-  const bBaseY = 238;
-  const bHubY = 212;
-  const bTopY = 176;
+  const bBaseY = 238 - slopeShiftPx;
+  const bHubY = bBaseY - 26;
+  const bTopY = bHubY - 36;
   parts.push(
     `  <rect x="${bx - 6}" y="${bHubY}" width="12" height="${bBaseY - bHubY}" fill="#4b5563" stroke="#111827" stroke-width="1" />`
   );

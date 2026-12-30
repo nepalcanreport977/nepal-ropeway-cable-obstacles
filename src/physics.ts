@@ -20,6 +20,8 @@ export const GRAVITY_MS2 = 9.80665;
 export const KNOT_TO_MS = 1852 / 3600;
 export const ISA_SEA_LEVEL_DENSITY_KGM3 = 1.225;
 
+const HELI_POWER_ANCHOR_CACHE = new Map<string, { pAvailSlKw: number; lapseAlpha: number }>();
+
 export interface IsaAtmosphere {
   altitudeM: number;
   tempOffsetC: number;
@@ -280,21 +282,28 @@ export function analyzeHelicopterClimb(
   const crosswindMs = input.crosswindMs ?? 0;
   const climbEta = 0.86;
 
-  // Anchor aircraft-specific available MCP power to OEM Sea-Level Vy (65 kt) & Service Ceiling (100 fpm = 0.508 m/s)
-  const vySlMs = 65 * KNOT_TO_MS;
-  const refSl = computeRotorPowerRequired(heli, 0, 0, vySlMs, 1.0);
-  const pAvailSlKw =
-    refSl.totalPowerRequiredKw + (heli.seaLevelRocMs * refSl.weightN) / (1000 * climbEta);
+  // Memoized OEM Sea-Level Vy (65 kt) & Service Ceiling (100 fpm) available-power anchor
+  const anchorKey = `${heli.id}:${heli.mtowKg}:${heli.seaLevelRocMs}:${heli.serviceCeilingM}`;
+  let anchor = HELI_POWER_ANCHOR_CACHE.get(anchorKey);
+  if (!anchor) {
+    const vySlMs = 65 * KNOT_TO_MS;
+    const refSl = computeRotorPowerRequired(heli, 0, 0, vySlMs, 1.0);
+    const pAvailSlKw =
+      refSl.totalPowerRequiredKw + (heli.seaLevelRocMs * refSl.weightN) / (1000 * climbEta);
 
-  const atmCeil = isaAtmosphere(heli.serviceCeilingM, 0);
-  const vyCeilTasMs = vySlMs / Math.sqrt(Math.max(0.25, atmCeil.densityRatioSigma));
-  const refCeil = computeRotorPowerRequired(heli, heli.serviceCeilingM, 0, vyCeilTasMs, 1.0);
-  const pAvailCeilKw =
-    refCeil.totalPowerRequiredKw + (0.508 * refCeil.weightN) / (1000 * climbEta);
+    const atmCeil = isaAtmosphere(heli.serviceCeilingM, 0);
+    const vyCeilTasMs = vySlMs / Math.sqrt(Math.max(0.25, atmCeil.densityRatioSigma));
+    const refCeil = computeRotorPowerRequired(heli, heli.serviceCeilingM, 0, vyCeilTasMs, 1.0);
+    const pAvailCeilKw =
+      refCeil.totalPowerRequiredKw + (0.508 * refCeil.weightN) / (1000 * climbEta);
 
-  const powerRatio = Math.max(0.12, Math.min(0.95, pAvailCeilKw / Math.max(1, pAvailSlKw)));
-  const lapseAlpha =
-    Math.log(powerRatio) / Math.log(Math.max(0.2, atmCeil.densityRatioSigma));
+    const powerRatio = Math.max(0.12, Math.min(0.95, pAvailCeilKw / Math.max(1, pAvailSlKw)));
+    const lapseAlpha =
+      Math.log(powerRatio) / Math.log(Math.max(0.2, atmCeil.densityRatioSigma));
+    anchor = { pAvailSlKw, lapseAlpha };
+    HELI_POWER_ANCHOR_CACHE.set(anchorKey, anchor);
+  }
+  const { pAvailSlKw, lapseAlpha } = anchor;
 
   // Evaluate actual flight atmosphere, TAS, crosswind crabbing & groundspeed
   const atm = isaAtmosphere(input.altitudeM, input.tempOffsetC);
@@ -475,6 +484,8 @@ export interface MarkerCableInput {
   label: string;
   spanM: number;
   altitudeM: number;
+  /** Signed anchor elevation difference Elev_B - Elev_A (m). Default 0 (level span). */
+  elevationDiffM?: number;
   tempOffsetC?: number;
   ropeMassKgPerM: number;
   ropeDiameterM: number;
@@ -510,6 +521,16 @@ export interface MarkerCableResult {
   gustLateralSwingM: number;
   stillTowerMomentKNm: number;
   gustTowerMomentKNm: number;
+  /** True 3D inclined chord length sqrt(L_h^2 + dH^2) (m) */
+  chordLengthM: number;
+  /** Signed span inclination angle atan(dH / L_h) (deg) */
+  slopeAngleDeg: number;
+  /** Peak resultant axial tension at the HIGHER bank anchor under wind gust (N) */
+  gustUpperTensionN: number;
+  /** Resultant axial tension at the LOWER bank anchor under wind gust (N) */
+  gustLowerTensionN: number;
+  /** Overturning moment on the higher-bank mast extension under inclined wind gust (kN*m) */
+  upperTowerMomentKNm: number;
   aeroelastics: CableAeroelasticDynamics;
 }
 
@@ -523,10 +544,13 @@ export function solveElasticTension(
   q0: number,
   q1: number,
   ea: number,
-  spanM: number
+  spanM: number,
+  cosAlpha = 1
 ): number {
-  const b = (ea * q0 * q0 * spanM * spanM) / (24 * h0 * h0) - h0;
-  const c = (ea * q1 * q1 * spanM * spanM) / 24;
+  // Inclined elastic parabolic change-of-state (Irvine): geometric stiffness scales with cos^3(alpha)
+  const cos3 = cosAlpha * cosAlpha * cosAlpha;
+  const b = (ea * q0 * q0 * spanM * spanM * cos3) / (24 * h0 * h0) - h0;
+  const c = (ea * q1 * q1 * spanM * spanM * cos3) / 24;
 
   let lo = q1 < q0 ? Math.max(1, h0 * 0.5) : h0;
   let hi = Math.max(h0 * 10, 200_000);
@@ -547,6 +571,12 @@ export function solveElasticTension(
 
 export function analyzeMarkerCable(input: MarkerCableInput): MarkerCableResult {
   const atm = isaAtmosphere(input.altitudeM, input.tempOffsetC ?? 0);
+  const deltaH = input.elevationDiffM ?? 0;
+  const chordLengthM = Math.hypot(input.spanM, deltaH);
+  const cosAlpha = input.spanM / Math.max(1, chordLengthM);
+  const tanAbsAlpha = Math.abs(deltaH) / Math.max(1, input.spanM);
+  const slopeAngleDeg = (Math.atan2(deltaH, input.spanM) * 180) / Math.PI;
+
   const reCable = (atm.densityKgM3 * input.windSpeedMs * input.ropeDiameterM) / atm.dynamicViscosityPaS;
   const reMarker = (atm.densityKgM3 * input.windSpeedMs * 0.6) / atm.dynamicViscosityPaS;
   const ropeCd = input.useReynoldsDrag ? reynoldsCylinderDragCd(reCable) : (input.ropeCd ?? 1.1);
@@ -556,7 +586,7 @@ export function analyzeMarkerCable(input: MarkerCableInput): MarkerCableResult {
       : input.markerCd;
 
   const totalMassKg =
-    input.ropeMassKgPerM * input.spanM + input.markerCount * input.markerMassKg;
+    input.ropeMassKgPerM * chordLengthM + input.markerCount * input.markerMassKg;
   const totalWeightN = totalMassKg * GRAVITY_MS2;
   const q0 = totalWeightN / input.spanM;
 
@@ -568,7 +598,7 @@ export function analyzeMarkerCable(input: MarkerCableInput): MarkerCableResult {
   const qDyn = 0.5 * atm.densityKgM3 * input.windSpeedMs * input.windSpeedMs;
   const markerDragN =
     input.markerCount * qDyn * markerCd * input.markerFrontalAreaM2;
-  const cableDragN = qDyn * ropeCd * (input.spanM * input.ropeDiameterM);
+  const cableDragN = qDyn * ropeCd * (chordLengthM * input.ropeDiameterM);
   const totalWindDragN = markerDragN + cableDragN;
 
   const qw = totalWindDragN / input.spanM;
@@ -579,7 +609,8 @@ export function analyzeMarkerCable(input: MarkerCableInput): MarkerCableResult {
     q0,
     q1,
     input.ropeAxialStiffnessN,
-    input.spanM
+    input.spanM,
+    cosAlpha
   );
   const gustResultantSagM =
     (q1 * input.spanM * input.spanM) / (8 * gustHorizontalTensionN);
@@ -589,12 +620,21 @@ export function analyzeMarkerCable(input: MarkerCableInput): MarkerCableResult {
   const gustVerticalSagM = gustResultantSagM * Math.cos(blowoutRad);
   const gustLateralSwingM = gustResultantSagM * Math.sin(blowoutRad);
 
+  const vHighN = gustHorizontalTensionN * tanAbsAlpha + totalWeightN / 2;
+  const vLowN = Math.abs(gustHorizontalTensionN * tanAbsAlpha - totalWeightN / 2);
+  const fWindEndN = totalWindDragN / 2;
+  const gustUpperTensionN = Math.hypot(gustHorizontalTensionN, vHighN, fWindEndN);
+  const gustLowerTensionN = Math.hypot(gustHorizontalTensionN, vLowN, fWindEndN);
+  const governingTensionN = Math.abs(deltaH) > 0.01 ? gustUpperTensionN : gustHorizontalTensionN;
+  const upperTowerMomentKNm =
+    (Math.hypot(gustHorizontalTensionN, fWindEndN) * input.towerExtensionM) / 1000;
+
   const isSteel = input.ropeMassKgPerM >= 0.2;
   const aeroelastics = analyzeCableAeroelastics({
-    spanM: input.spanM,
+    spanM: chordLengthM,
     ropeDiameterM: input.ropeDiameterM,
-    effectiveMassKgPerM: totalMassKg / input.spanM,
-    gustTensionN: gustHorizontalTensionN,
+    effectiveMassKgPerM: totalMassKg / chordLengthM,
+    gustTensionN: gustUpperTensionN,
     staticLateralSwingM: gustLateralSwingM,
     windSpeedMs: input.windSpeedMs,
     airDensityKgM3: atm.densityKgM3,
@@ -613,13 +653,18 @@ export function analyzeMarkerCable(input: MarkerCableInput): MarkerCableResult {
     cableDragN,
     totalWindDragN,
     gustHorizontalTensionN,
-    gustSafetyFactor: input.ropeMblN / gustHorizontalTensionN,
+    gustSafetyFactor: input.ropeMblN / governingTensionN,
     blowoutAngleDeg,
     gustResultantSagM,
     gustVerticalSagM,
     gustLateralSwingM,
     stillTowerMomentKNm: (input.pretensionN * input.towerExtensionM) / 1000,
     gustTowerMomentKNm: (gustHorizontalTensionN * input.towerExtensionM) / 1000,
+    chordLengthM,
+    slopeAngleDeg,
+    gustUpperTensionN,
+    gustLowerTensionN,
+    upperTowerMomentKNm,
     aeroelastics
   };
 }
@@ -706,6 +751,11 @@ export interface TwoWireGeometry {
   haulZ: number;
   haulVerticalSagM: number;
   haulLateralSwingM: number;
+  haulUpperTensionN: number;
+  haulLowerTensionN: number;
+  elevationDiffM: number;
+  chordLengthM: number;
+  slopeAngleDeg: number;
   haulAero: CableAeroelasticDynamics;
   showMarkerCable: boolean;
   markerY: number;
@@ -742,6 +792,8 @@ export interface TwoWireEncounterInput {
   detectionDistanceM: number;
   reactionTimeSec?: number;
   spanM: number;
+  /** Signed anchor elevation difference Elev_B - Elev_A (m). Default 0 (level span). */
+  elevationDiffM?: number;
   windSpeedMs: number;
   /** +1 = crosswind blows Left->Right (away from approaching helicopter); -1 = blows Right->Left (toward helicopter) */
   windDirSign: 1 | -1;
@@ -779,6 +831,7 @@ export interface TwoWireEncounterResult {
 export function computeTwoWireGeometry(params: {
   spanM: number;
   altitudeM: number;
+  elevationDiffM?: number;
   tempOffsetC?: number;
   windSpeedMs: number;
   windDirSign: 1 | -1;
@@ -791,6 +844,12 @@ export function computeTwoWireGeometry(params: {
   markerAero?: CableAeroelasticDynamics;
 }): TwoWireGeometry {
   const span = Math.max(50, params.spanM);
+  const elevationDiffM = params.elevationDiffM ?? 0;
+  const chordLengthM = Math.hypot(span, elevationDiffM);
+  const cosAlpha = span / Math.max(1, chordLengthM);
+  const tanAbsAlpha = Math.abs(elevationDiffM) / span;
+  const slopeAngleDeg = (Math.atan2(elevationDiffM, span) * 180) / Math.PI;
+
   const ropeDiaMm = Math.max(8, params.ropeDiameterMm);
   const atm = isaAtmosphere(params.altitudeM, params.tempOffsetC ?? 0);
 
@@ -799,27 +858,32 @@ export function computeTwoWireGeometry(params: {
   const massPerM = 0.4 * scaleSq;
   const mblN = 69_800 * scaleSq;
   const ea = 4.78e6 * scaleSq;
-  const totalWeightN = massPerM * span * GRAVITY_MS2;
+  const totalWeightN = massPerM * chordLengthM * GRAVITY_MS2;
   const q0 = totalWeightN / span;
   const h0 = Math.max(mblN * 0.14, (q0 * span * span) / (8 * Math.max(4, 0.045 * span)));
 
   const reHaul = (atm.densityKgM3 * params.windSpeedMs * dM) / atm.dynamicViscosityPaS;
   const cdHaul = reynoldsCylinderDragCd(reHaul);
   const qDyn = 0.5 * atm.densityKgM3 * params.windSpeedMs * params.windSpeedMs;
-  const dragN = qDyn * cdHaul * (span * dM);
+  const dragN = qDyn * cdHaul * (chordLengthM * dM);
   const q1 = Math.hypot(q0, dragN / span);
-  const h1 = solveElasticTension(h0, q0, q1, ea, span);
+  const h1 = solveElasticTension(h0, q0, q1, ea, span, cosAlpha);
   const rSag = (q1 * span * span) / (8 * h1);
   const blowRad = Math.atan2(dragN, totalWeightN);
 
   const haulVerticalSagM = rSag * Math.cos(blowRad);
   const haulLateralSwingM = rSag * Math.sin(blowRad) * params.windDirSign;
 
+  const vHighN = h1 * tanAbsAlpha + totalWeightN / 2;
+  const vLowN = Math.abs(h1 * tanAbsAlpha - totalWeightN / 2);
+  const haulUpperTensionN = Math.hypot(h1, vHighN, dragN / 2);
+  const haulLowerTensionN = Math.hypot(h1, vLowN, dragN / 2);
+
   const haulAero = analyzeCableAeroelastics({
-    spanM: span,
+    spanM: chordLengthM,
     ropeDiameterM: dM,
     effectiveMassKgPerM: massPerM,
-    gustTensionN: h1,
+    gustTensionN: haulUpperTensionN,
     staticLateralSwingM: haulLateralSwingM,
     windSpeedMs: params.windSpeedMs,
     airDensityKgM3: atm.densityKgM3,
@@ -834,6 +898,11 @@ export function computeTwoWireGeometry(params: {
       haulZ: 0,
       haulVerticalSagM,
       haulLateralSwingM,
+      haulUpperTensionN,
+      haulLowerTensionN,
+      elevationDiffM,
+      chordLengthM,
+      slopeAngleDeg,
       haulAero,
       showMarkerCable: false,
       markerY: 0,
@@ -851,7 +920,7 @@ export function computeTwoWireGeometry(params: {
   const markerAero =
     params.markerAero ??
     analyzeCableAeroelastics({
-      spanM: span,
+      spanM: chordLengthM,
       ropeDiameterM: 0.01,
       effectiveMassKgPerM: 0.35,
       gustTensionN: 14_000,
@@ -868,6 +937,11 @@ export function computeTwoWireGeometry(params: {
     haulZ: 0,
     haulVerticalSagM,
     haulLateralSwingM,
+    haulUpperTensionN,
+    haulLowerTensionN,
+    elevationDiffM,
+    chordLengthM,
+    slopeAngleDeg,
     haulAero,
     showMarkerCable: true,
     markerY,
@@ -924,6 +998,7 @@ export function analyzeTwoWireEncounter(
   const wires = computeTwoWireGeometry({
     spanM: input.spanM,
     altitudeM: input.altitudeM,
+    elevationDiffM: input.elevationDiffM,
     tempOffsetC: input.tempOffsetC,
     windSpeedMs: input.windSpeedMs,
     windDirSign: input.windDirSign,

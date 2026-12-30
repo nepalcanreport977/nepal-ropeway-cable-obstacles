@@ -21,6 +21,7 @@ export interface GorgeVisualState {
   cameraMode: CameraViewMode;
   spanM: number;
   altitudeM: number;
+  elevationDiffM: number;
   tempOffsetC: number;
   windSpeedMs: number;
   windDir: WindDirection;
@@ -312,6 +313,7 @@ export class GorgePhysicsAnimator {
     horizontalBufferM: number;
     ropeDiameterMm: number;
     windDirSign: number;
+    elevationDiffM: number;
   };
   private streaks: WindStreak[] = [];
   private fogPuffs: FogPuff[] = [];
@@ -372,7 +374,8 @@ export class GorgePhysicsAnimator {
       verticalBufferM: initial.verticalBufferM,
       horizontalBufferM: initial.horizontalBufferM,
       ropeDiameterMm: initial.ropeDiameterMm,
-      windDirSign: initial.windDir === "ltr" ? 1 : -1
+      windDirSign: initial.windDir === "ltr" ? 1 : -1,
+      elevationDiffM: initial.elevationDiffM
     };
 
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
@@ -520,6 +523,7 @@ export class GorgePhysicsAnimator {
     this.smooth.horizontalBufferM = this.target.horizontalBufferM;
     this.smooth.ropeDiameterMm = this.target.ropeDiameterMm;
     this.smooth.windDirSign = this.target.windDir === "ltr" ? 1 : -1;
+    this.smooth.elevationDiffM = this.target.elevationDiffM;
   }
 
   private startLoop(): void {
@@ -675,6 +679,7 @@ export class GorgePhysicsAnimator {
     this.smooth.horizontalBufferM = lerp(this.smooth.horizontalBufferM, this.target.horizontalBufferM, k);
     this.smooth.ropeDiameterMm = lerp(this.smooth.ropeDiameterMm, this.target.ropeDiameterMm, k);
     this.smooth.windDirSign = lerp(this.smooth.windDirSign, targetSign, k);
+    this.smooth.elevationDiffM = lerp(this.smooth.elevationDiffM, this.target.elevationDiffM, k);
 
     const motionScale = this.reducedMotion ? 0.22 : 1;
     this.simTime += dt * motionScale;
@@ -1493,8 +1498,9 @@ export class GorgePhysicsAnimator {
     // Steep V-shaped canyon cliffs framing the pilot's view
     const ax = w * 0.16;
     const bx = w * 0.84;
-    const aCliffY = h * 0.54;
-    const bCliffY = h * 0.50;
+    const slopeTiltF = clamp(this.smooth.elevationDiffM / 250, -1, 1) * (h * 0.105);
+    const aCliffY = clamp(h * 0.53 + slopeTiltF, h * 0.38, riverY - 24);
+    const bCliffY = clamp(h * 0.53 - slopeTiltF, h * 0.38, riverY - 24);
 
     ctx.fillStyle = "#334155";
     ctx.beginPath();
@@ -1685,9 +1691,10 @@ export class GorgePhysicsAnimator {
     const topSafe = showTopHud ? (isCompact ? 40 : 46) : 24;
     const ax = w * 0.17;
     const bx = w * (isCompact ? 0.83 : 0.77);
-    const aCliffY = h * 0.65;
-    const bCliffY = h * 0.61;
     const riverY = h - (isCompact ? 11 : 16);
+    const slopeTiltS = clamp(this.smooth.elevationDiffM / 250, -1, 1) * (h * 0.095);
+    const aCliffY = clamp(h * 0.63 + slopeTiltS, h * 0.48, riverY - 26);
+    const bCliffY = clamp(h * 0.63 - slopeTiltS, h * 0.48, riverY - 26);
 
     const towerH = Math.max(10, h * 0.08);
     const mastH = this.target.showMarkerCable
@@ -2307,9 +2314,13 @@ export class GorgePhysicsAnimator {
     ctx.fillStyle = "#f8fafc";
     ctx.font = `600 ${isCompact ? 9.2 : 10.2}px system-ui, -apple-system, sans-serif`;
     const markerInfo = this.target.showMarkerCable ? `Swing ${this.smooth.gustLateralSwingM.toFixed(1)}m` : `Unmarked rope`;
+    const slopeTag =
+      Math.abs(this.target.elevationDiffM) >= 5
+        ? ` | Slope ${this.target.encounter.wires.slopeAngleDeg >= 0 ? "+" : ""}${this.target.encounter.wires.slopeAngleDeg.toFixed(1)}° (ΔE ${this.target.elevationDiffM > 0 ? "+" : ""}${Math.round(this.target.elevationDiffM)}m)`
+        : "";
     const leftText = isCompact
       ? `Wind ${arrow}${Math.round(this.smooth.windSpeedMs)}m/s · DA ${Math.round(c.densityAltitudeM)}m · ROC ${c.netRocMs.toFixed(1)}m/s · ${markerInfo}`
-      : `Wind ${arrow} ${Math.round(this.smooth.windSpeedMs)} m/s (${windDesc.kmh} km/h) | DA ${Math.round(c.densityAltitudeM).toLocaleString("en-US")} m (OAT ${c.oatC.toFixed(1)}°C) | Net ROC ${c.netRocMs.toFixed(1)} m/s | ${fogDesc.label} (${this.target.fogDistanceM} m)`;
+      : `Wind ${arrow} ${Math.round(this.smooth.windSpeedMs)} m/s (${windDesc.kmh} km/h) | DA ${Math.round(c.densityAltitudeM).toLocaleString("en-US")} m (${c.oatC.toFixed(1)}°C) | ROC ${c.netRocMs.toFixed(1)} m/s${slopeTag} | ${fogDesc.label} (${this.target.fogDistanceM} m)`;
     ctx.fillText(leftText, 10, h - (isCompact ? 6.5 : 8), w - 20);
     ctx.restore();
   }

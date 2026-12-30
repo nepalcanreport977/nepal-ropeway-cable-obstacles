@@ -17,6 +17,8 @@ import {
   compareRopeAgainstWsps,
   solarBeaconBudget
 } from "../src/physics.js";
+import type { CableSpan } from "../src/types.js";
+import { spanToSandboxConfig } from "./resilience.js";
 import { GorgePhysicsAnimator } from "./gorge-animator.js";
 import { renderHelicopterProfileSvg } from "./helicopter-art.js";
 import type { ActiveLayout } from "./layout-mode.js";
@@ -34,6 +36,7 @@ export interface SandboxParams {
   helicopterId: HelicopterSilhouetteId;
   spanM: number;
   altitudeM: number;
+  elevationDiffM: number;
   tempOffsetC: number;
   windSpeedMs: number;
   windDir: WindDirection;
@@ -58,6 +61,7 @@ export const DOLAKHA_BASELINE: SandboxParams = {
   helicopterId: "h125",
   spanM: 500,
   altitudeM: 2200,
+  elevationDiffM: 0,
   tempOffsetC: 0,
   windSpeedMs: 25,
   windDir: "ltr",
@@ -178,6 +182,9 @@ let stagePinned = false;
 let userToggledPin = false;
 let requestedCameraMode: CameraViewMode = "scenic";
 let currentActiveLayout: ActiveLayout = "laptop";
+let registeredSpansCache: CableSpan[] = [];
+let loadedSpanId: string | null = null;
+let sandboxActivated = false;
 
 function applyPinVisuals(): void {
   const pinBtn = byId("btn-sb-pin");
@@ -250,6 +257,7 @@ function writeSlidersFromParams(p: SandboxParams): void {
   byId<HTMLSelectElement>("sb-heli-model").value = p.helicopterId;
   byId<HTMLInputElement>("sb-span").value = String(p.spanM);
   byId<HTMLInputElement>("sb-alt").value = String(p.altitudeM);
+  byId<HTMLInputElement>("sb-slope").value = String(p.elevationDiffM);
   byId<HTMLInputElement>("sb-temp").value = String(p.tempOffsetC);
   byId<HTMLInputElement>("sb-wind").value = String(p.windSpeedMs);
   byId<HTMLInputElement>("sb-along-wind").value = String(p.alongTrackWindMs);
@@ -295,6 +303,7 @@ function readParamsFromSliders(): SandboxParams {
     helicopterId: byId<HTMLSelectElement>("sb-heli-model").value as HelicopterSilhouetteId,
     spanM: Number(byId<HTMLInputElement>("sb-span").value),
     altitudeM: Number(byId<HTMLInputElement>("sb-alt").value),
+    elevationDiffM: Number(byId<HTMLInputElement>("sb-slope").value),
     tempOffsetC: Number(byId<HTMLInputElement>("sb-temp").value),
     windSpeedMs: Number(byId<HTMLInputElement>("sb-wind").value),
     alongTrackWindMs: Number(byId<HTMLInputElement>("sb-along-wind").value),
@@ -325,6 +334,10 @@ function updateSliderReadouts(p: SandboxParams): void {
 
   byId("sb-span-val").textContent = `${p.spanM} m`;
   byId("sb-alt-val").textContent = `${p.altitudeM.toLocaleString("en-US")} m`;
+  const slopeDeg = (Math.atan2(p.elevationDiffM, Math.max(50, p.spanM)) * 180) / Math.PI;
+  const dhSign = p.elevationDiffM > 0 ? `+${p.elevationDiffM}` : String(p.elevationDiffM);
+  byId("sb-slope-val").textContent =
+    p.elevationDiffM === 0 ? "0 m (level)" : `${dhSign} m (${slopeDeg >= 0 ? "+" : ""}${slopeDeg.toFixed(1)}°)`;
   byId("sb-temp-val").textContent = `ISA ${tempSign} °C`;
   byId("sb-wind-val").textContent = `${p.windSpeedMs} m/s (${windDesc.kmh} km/h)`;
   byId("sb-along-wind-val").textContent = alongLabel;
@@ -476,6 +489,7 @@ function renderSandboxNow(): void {
   const suite = evaluateMarkerCableSuite({
     spanM: p.spanM,
     altitudeM: p.altitudeM,
+    elevationDiffM: p.elevationDiffM,
     tempOffsetC: p.tempOffsetC,
     windSpeedMs: p.windSpeedMs,
     towerExtensionM: p.towerExtensionM
@@ -496,6 +510,7 @@ function renderSandboxNow(): void {
     detectionDistanceM: detectionDist,
     reactionTimeSec: 2.0,
     spanM: p.spanM,
+    elevationDiffM: p.elevationDiffM,
     windSpeedMs: p.windSpeedMs,
     windDirSign: p.windDir === "ltr" ? 1 : -1,
     ropeDiameterMm: p.ropeDiameterMm,
@@ -557,10 +572,15 @@ function renderSandboxNow(): void {
     `${p.speedKnots} kt IAS → ${climb.trueAirspeedKt.toFixed(0)} kt TAS → ${climb.groundSpeedKt.toFixed(0)} kt GS · Gust turb ${Math.round(aero.turbulenceIntensity * 100)}%`;
 
   const hAero = encounter.wires.haulAero;
+  const wires = encounter.wires;
+  const slopeInfo =
+    Math.abs(wires.elevationDiffM) >= 5
+      ? ` · Chord ${Math.round(wires.chordLengthM)} m · T_hi ${(wires.haulUpperTensionN / 1000).toFixed(1)} kN`
+      : "";
   byId("aero-haul-val").textContent =
     `±${hAero.gustLateralAmpM.toFixed(2)} m H / ±${hAero.gustVerticalAmpM.toFixed(2)} m V`;
   byId("aero-haul-sub").textContent =
-    `Re ${Math.round(hAero.reynoldsNumber).toLocaleString("en-US")} (Cd ${hAero.dragCdReynolds.toFixed(2)}) · f₁ ${hAero.naturalFreq1Hz.toFixed(2)} Hz · Vortex ${Math.round(hAero.strouhalVortexHz)} Hz`;
+    `Re ${Math.round(hAero.reynoldsNumber).toLocaleString("en-US")} (Cd ${hAero.dragCdReynolds.toFixed(2)}) · f₁ ${hAero.naturalFreq1Hz.toFixed(2)} Hz${slopeInfo}`;
 
   const mAero = encounter.wires.markerAero;
   if (p.showMarkerCable && mAero) {
@@ -589,6 +609,7 @@ function renderSandboxNow(): void {
     cameraMode: getEffectiveCameraMode(),
     spanM: p.spanM,
     altitudeM: p.altitudeM,
+    elevationDiffM: p.elevationDiffM,
     tempOffsetC: p.tempOffsetC,
     windSpeedMs: p.windSpeedMs,
     windDir: p.windDir,
@@ -653,6 +674,7 @@ function renderSandboxNow(): void {
     fig2: renderMarkerCableMechanicsSvg({
       spanM: p.spanM,
       altitudeM: p.altitudeM,
+      elevationDiffM: p.elevationDiffM,
       tempOffsetC: p.tempOffsetC,
       windSpeedMs: p.windSpeedMs,
       towerExtensionM: p.towerExtensionM
@@ -665,14 +687,17 @@ function renderSandboxNow(): void {
       verticalBufferM: p.verticalBufferM,
       towerExtensionM: p.towerExtensionM,
       ropeDiameterMm: p.ropeDiameterMm,
-      showMarkerCable: p.showMarkerCable
+      showMarkerCable: p.showMarkerCable,
+      elevationDiffM: p.elevationDiffM
     })
   };
 
-  mountSafeSvg(byId("sb-fig1"), latestSvgs.fig1);
-  mountSafeSvg(byId("sb-fig2"), latestSvgs.fig2);
-  mountSafeSvg(byId("sb-fig3"), latestSvgs.fig3);
-  mountSafeSvg(byId("sb-fig4"), latestSvgs.fig4);
+  if (sandboxActivated) {
+    mountSafeSvg(byId("sb-fig1"), latestSvgs.fig1);
+    mountSafeSvg(byId("sb-fig2"), latestSvgs.fig2);
+    mountSafeSvg(byId("sb-fig3"), latestSvgs.fig3);
+    mountSafeSvg(byId("sb-fig4"), latestSvgs.fig4);
+  }
 }
 
 function scheduleSandboxRender(): void {
@@ -710,10 +735,78 @@ function setTableMode(next: TableMode): void {
 }
 
 export function setSandboxVisibility(isVisible: boolean): void {
+  if (isVisible && !sandboxActivated) {
+    sandboxActivated = true;
+    renderSandboxNow();
+  }
   animator?.setVisible(isVisible);
   if (isVisible) {
     animator?.resizeCanvas();
   }
+}
+
+export function updateSandboxRegisteredSpans(spans: readonly CableSpan[]): void {
+  registeredSpansCache = [...spans];
+  const sel = document.getElementById("sb-registered-span") as HTMLSelectElement | null;
+  if (!sel) return;
+  clearNode(sel);
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = `Select a registered Tab 1 cable (${spans.length})…`;
+  sel.appendChild(placeholder);
+  for (const s of spans) {
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    const cfg = spanToSandboxConfig(s);
+    const slopeTag =
+      cfg.elevationDiffM !== 0
+        ? ` · ΔE ${cfg.elevationDiffM > 0 ? "+" : ""}${cfg.elevationDiffM}m`
+        : "";
+    opt.textContent = `${s.id} — ${s.name} (${cfg.spanM} m${slopeTag})`;
+    sel.appendChild(opt);
+  }
+  if (loadedSpanId && spans.some((s) => s.id === loadedSpanId)) {
+    sel.value = loadedSpanId;
+  } else {
+    loadedSpanId = null;
+    sel.value = "";
+    const note = document.getElementById("sb-loaded-span-note");
+    if (note) note.classList.add("hidden");
+  }
+}
+
+export function loadSpanIntoSandbox(span: CableSpan): void {
+  const cfg = spanToSandboxConfig(span);
+  loadedSpanId = span.id;
+  currentParams = {
+    ...currentParams,
+    spanM: cfg.spanM,
+    altitudeM: cfg.altitudeM,
+    elevationDiffM: cfg.elevationDiffM,
+    horizontalBufferM: cfg.horizontalBufferM,
+    verticalBufferM: cfg.verticalBufferM,
+    ropeDiameterMm: cfg.ropeDiameterMm
+  };
+  writeSlidersFromParams(currentParams);
+  setActivePresetButton(null);
+  const sel = document.getElementById("sb-registered-span") as HTMLSelectElement | null;
+  if (sel) sel.value = span.id;
+
+  const note = document.getElementById("sb-loaded-span-note");
+  if (note) {
+    const slopeStr =
+      cfg.elevationDiffM !== 0
+        ? ` · Slope ${cfg.slopeDeg >= 0 ? "+" : ""}${cfg.slopeDeg.toFixed(1)}° (Chord ${Math.round(cfg.chordLengthM)} m)`
+        : " · Level span";
+    const clampStr = cfg.wasClamped ? " (clamped to slider bounds)" : "";
+    note.textContent = `Simulating ${cfg.spanId}: ${cfg.spanName} (${cfg.district}) · ${cfg.ropeDiameterMm} mm rope${slopeStr}${clampStr}`;
+    note.classList.remove("hidden");
+  }
+
+  sandboxActivated = true;
+  renderSandboxNow();
+  animator?.replayPass();
+  byId("btn-sb-play").textContent = "Pause";
 }
 
 export function resizeSandboxStage(): void {
@@ -728,6 +821,7 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
   const initialSuite = evaluateMarkerCableSuite({
     spanM: currentParams.spanM,
     altitudeM: currentParams.altitudeM,
+    elevationDiffM: currentParams.elevationDiffM,
     tempOffsetC: currentParams.tempOffsetC,
     windSpeedMs: currentParams.windSpeedMs,
     towerExtensionM: currentParams.towerExtensionM
@@ -743,6 +837,7 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
     weightFraction: currentParams.weightPercent / 100,
     detectionDistanceM: currentParams.fogDistanceM,
     spanM: currentParams.spanM,
+    elevationDiffM: currentParams.elevationDiffM,
     windSpeedMs: currentParams.windSpeedMs,
     windDirSign: currentParams.windDir === "ltr" ? 1 : -1,
     ropeDiameterMm: currentParams.ropeDiameterMm,
@@ -760,6 +855,7 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
     cameraMode: getEffectiveCameraMode(),
     spanM: currentParams.spanM,
     altitudeM: currentParams.altitudeM,
+    elevationDiffM: currentParams.elevationDiffM,
     tempOffsetC: currentParams.tempOffsetC,
     windSpeedMs: currentParams.windSpeedMs,
     windDir: currentParams.windDir,
@@ -808,6 +904,7 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
   const sliderIds = [
     "sb-span",
     "sb-alt",
+    "sb-slope",
     "sb-temp",
     "sb-wind",
     "sb-along-wind",
@@ -922,11 +1019,25 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
   byId("btn-tbl-easy").addEventListener("click", () => setTableMode("easy"));
   byId("btn-tbl-eng").addEventListener("click", () => setTableMode("engineering"));
 
+  byId<HTMLSelectElement>("sb-registered-span").addEventListener("change", () => {
+    const id = byId<HTMLSelectElement>("sb-registered-span").value;
+    if (!id) {
+      loadedSpanId = null;
+      byId("sb-loaded-span-note").classList.add("hidden");
+      return;
+    }
+    const found = registeredSpansCache.find((s) => s.id === id);
+    if (found) loadSpanIntoSandbox(found);
+  });
+
   document.querySelectorAll<HTMLButtonElement>("[data-sb-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.dataset.sbPreset;
       const preset = key ? SANDBOX_PRESETS[key] : undefined;
       if (!preset) return;
+      loadedSpanId = null;
+      byId<HTMLSelectElement>("sb-registered-span").value = "";
+      byId("sb-loaded-span-note").classList.add("hidden");
       currentParams = { ...preset };
       writeSlidersFromParams(currentParams);
       setActivePresetButton(key ?? null);
@@ -937,6 +1048,9 @@ export function initAuditSandbox(triggerDownload: DownloadFn): void {
   });
 
   byId("btn-sb-reset").addEventListener("click", () => {
+    loadedSpanId = null;
+    byId<HTMLSelectElement>("sb-registered-span").value = "";
+    byId("sb-loaded-span-note").classList.add("hidden");
     currentParams = { ...DOLAKHA_BASELINE };
     writeSlidersFromParams(currentParams);
     setActivePresetButton("dolakha");

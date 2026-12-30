@@ -5,11 +5,33 @@ export const MAX_OUTPUT_WIDTH_PX = 1600;
 
 export interface StampedPhotoResult {
   blob: Blob;
+  mimeType: "image/webp" | "image/jpeg";
+  extension: "webp" | "jpg";
   sha256: string;
   stampLine: string;
   width: number;
   height: number;
   sizeBytes: number;
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((b) => resolve(b), mime, quality);
+  });
+}
+
+async function encodeCompactPhotoBlob(
+  canvas: HTMLCanvasElement
+): Promise<{ blob: Blob; mimeType: "image/webp" | "image/jpeg"; extension: "webp" | "jpg" }> {
+  const webp = await canvasToBlob(canvas, "image/webp", 0.82);
+  if (webp && webp.type === "image/webp" && webp.size > 0) {
+    return { blob: webp, mimeType: "image/webp", extension: "webp" };
+  }
+  const jpeg = await canvasToBlob(canvas, "image/jpeg", 0.84);
+  if (jpeg && jpeg.size > 0) {
+    return { blob: jpeg, mimeType: "image/jpeg", extension: "jpg" };
+  }
+  throw new Error("Browser failed to encode WebP or JPEG photo.");
 }
 
 function bytesToHex(bytes: ArrayBuffer): string {
@@ -121,16 +143,7 @@ export async function stampPhotoWithCoordinates(
       drawW - padX * 2
     );
 
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (b) => {
-          if (b) resolve(b);
-          else reject(new Error("Browser failed to encode JPEG photo."));
-        },
-        "image/jpeg",
-        0.86
-      );
-    });
+    const { blob, mimeType, extension } = await encodeCompactPhotoBlob(canvas);
 
     if (!globalThis.crypto?.subtle) {
       throw new Error(
@@ -143,6 +156,8 @@ export async function stampPhotoWithCoordinates(
 
     return {
       blob,
+      mimeType,
+      extension,
       sha256,
       stampLine,
       width: canvas.width,

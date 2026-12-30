@@ -86,7 +86,18 @@
             <button type="button" id="btn-cancel-pick" class="btn-banner-cancel">Cancel</button>
           </div>
 
+          <div id="map-skeleton" class="map-skeleton" aria-hidden="true">
+            <div class="skeleton-shimmer"></div>
+            <div class="skeleton-label">Loading Himalayan satellite &amp; obstacle corridors…</div>
+          </div>
           <div id="map" class="map-canvas" role="region" aria-label="MapLibre GL obstacle map"></div>
+          <div id="map-circuit-banner" class="map-circuit-banner hidden" role="status" aria-live="polite">
+            <span id="map-circuit-text">Map tiles temporarily rate-limited or offline.</span>
+            <div class="circuit-actions">
+              <button type="button" id="btn-circuit-switch" class="btn-banner-action">Switch Basemap</button>
+              <button type="button" id="btn-circuit-retry" class="btn-banner-cancel">Retry</button>
+            </div>
+          </div>
           <div id="map-fallback" class="map-fallback hidden" role="alert"></div>
 
           <div class="map-legend" aria-label="Corridor status legend">
@@ -235,7 +246,7 @@
               </div>
               <div id="photo-status" class="hint">No photo attached.</div>
               <div id="photo-preview-wrap" class="photo-preview-wrap hidden">
-                <img id="photo-preview-img" alt="Stamped cable photograph preview" />
+                <img id="photo-preview-img" alt="Stamped cable photograph preview" loading="lazy" decoding="async" />
                 <div class="photo-preview-meta">
                   <code id="photo-sha-text"></code>
                   <a id="photo-download-link" class="link-btn" download="nrco-stamped-photo.jpg">Inspect / Save JPG</a>
@@ -261,7 +272,21 @@
                   <option value="archived">Archived</option>
                 </select>
               </div>
+              <div class="registry-search-row">
+                <input
+                  id="filter-search"
+                  type="search"
+                  placeholder="Search ID, cable name, or district…"
+                  autocomplete="off"
+                  aria-label="Search registered cable spans"
+                />
+              </div>
               <div id="span-list" class="span-list"></div>
+            </div>
+
+            <div id="insp-empty" class="card empty-state hidden">
+              <div class="empty-state-title">No Obstacle Selected</div>
+              <p class="hint">Select any cable from the Registry List or tap a corridor on the map to inspect its slope, photo evidence, Two-Key lifecycle, or simulate a helicopter pass.</p>
             </div>
 
             <div id="inspector-card" class="card registry-insp-card hidden">
@@ -270,8 +295,11 @@
                 <span id="insp-status" class="badge">active</span>
               </div>
               <div id="insp-meta" class="insp-meta"></div>
+              <button type="button" id="btn-insp-simulate" class="btn btn-primary btn-full">
+                Simulate Helicopter Flight in Audit Sandbox →
+              </button>
               <div id="insp-photo-wrap" class="photo-preview-wrap hidden">
-                <img id="insp-photo-img" alt="Attached field evidence photo" />
+                <img id="insp-photo-img" alt="Attached field evidence photo" loading="lazy" decoding="async" />
                 <div class="photo-preview-meta">
                   <code id="insp-photo-stamp"></code>
                 </div>
@@ -357,9 +385,16 @@
         <aside class="sandbox-controls" aria-label="Engineering parameter controls">
           <div class="card preset-card">
             <div class="row-between">
-              <h2 class="card-title">Scenario Presets</h2>
+              <h2 class="card-title">Registered Obstacles &amp; Presets</h2>
               <button type="button" id="btn-sb-reset" class="btn btn-ghost btn-compact">Reset Baseline</button>
             </div>
+            <label class="field">
+              <span>Load Obstacle from Tab 1 Map</span>
+              <select id="sb-registered-span" aria-label="Load a registered cable obstacle from Tab 1 into the simulator">
+                <option value="">Select a registered Tab 1 cable…</option>
+              </select>
+            </label>
+            <div id="sb-loaded-span-note" class="loaded-span-note hidden"></div>
             <div class="preset-row">
               <button type="button" class="btn btn-outline btn-preset active" data-sb-preset="dolakha">Dolakha Unmarked</button>
               <button type="button" class="btn btn-outline btn-preset" data-sb-preset="dolakha_efb">Dolakha + EFB</button>
@@ -439,6 +474,10 @@
             <label class="slider-field">
               <div class="slider-head"><span>Valley span length (L)</span><strong id="sb-span-val">500 m</strong></div>
               <input id="sb-span" type="range" min="100" max="1000" step="25" value="500" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Bank slope ΔE (Elev B − A)</span><strong id="sb-slope-val">0 m (level)</strong></div>
+              <input id="sb-slope" type="range" min="-250" max="250" step="10" value="0" />
             </label>
             <label class="slider-field">
               <div class="slider-head"><span>Tower mast extension (Δh)</span><strong id="sb-mast-val">5 m</strong></div>
